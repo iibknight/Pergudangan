@@ -1,0 +1,1637 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1e293b" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Dashboard Stok Gudang — Region 4</title>
+<link rel="icon" href="data:,">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js" crossorigin></script>
+<style>
+  html, body { height: 100%; margin: 0; background: #f6f4ef; overscroll-behavior: none; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  #root { height: 100%; }
+  * { -webkit-tap-highlight-color: transparent; }
+  input, select, textarea { font-size: 16px; } /* mencegah zoom otomatis di iOS */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 3px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spin { animation: spin 1s linear infinite; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo } = React;
+
+/* ============================================================
+   KONFIGURASI — WAJIB DIISI SEBELUM DIPAKAI
+   ============================================================ */
+// 1. Deploy Google Apps Script (lihat panduan yang diberikan bersama file ini)
+// 2. Tempel URL Web App hasil deploy di bawah ini
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbx02xRaindX7HDDkyhbBwkVkuPZxhnhaiO6h0JyxGA5kb_XNKeYMYnhxrpPJWeEOYRHuw/exec";
+// 3. Ganti token ini dengan kode rahasia bebas (harus SAMA PERSIS dengan APP_TOKEN di Apps Script)
+const APP_TOKEN = "Backtrack5r3";
+
+/* ============================================================
+   IKON (SVG bawaan, tanpa dependensi luar)
+   ============================================================ */
+function svgAttrs({ size = 18, className = "" }) {
+  return { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", className };
+}
+const LayoutDashboard = (p) => <svg {...svgAttrs(p)}><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>;
+const Warehouse = (p) => <svg {...svgAttrs(p)}><path d="M3 9.5 12 3l9 6.5V21H3z"/><path d="M9 21v-6h6v6"/></svg>;
+const PlusCircle = (p) => <svg {...svgAttrs(p)}><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>;
+const ClipboardList = (p) => <svg {...svgAttrs(p)}><path d="M9 2h6v3H9z"/><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 11h6M9 15h6M9 19h3"/></svg>;
+const Package = (p) => <svg {...svgAttrs(p)}><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>;
+const AlertTriangle = (p) => <svg {...svgAttrs(p)}><path d="M10.3 4.3 2.6 18a1 1 0 0 0 .9 1.5h17a1 1 0 0 0 .9-1.5L13.7 4.3a1 1 0 0 0-1.7 0z"/><path d="M12 9v5M12 17h.01"/></svg>;
+const TrendingUp = (p) => <svg {...svgAttrs(p)}><path d="M3 17 9 11 13 15 21 6"/><path d="M15 6h6v6"/></svg>;
+const TrendingDown = (p) => <svg {...svgAttrs(p)}><path d="M3 7 9 13 13 9 21 18"/><path d="M15 18h6v-6"/></svg>;
+const ChevronRight = (p) => <svg {...svgAttrs(p)}><path d="M9 6l6 6-6 6"/></svg>;
+const ChevronDown = (p) => <svg {...svgAttrs(p)}><path d="M6 9l6 6 6-6"/></svg>;
+const ChevronLeft = (p) => <svg {...svgAttrs(p)}><path d="M15 6l-6 6 6 6"/></svg>;
+const Search = (p) => <svg {...svgAttrs(p)}><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>;
+const XIcon = (p) => <svg {...svgAttrs(p)}><path d="M6 6l12 12M18 6 6 18"/></svg>;
+const Trash2 = (p) => <svg {...svgAttrs(p)}><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/><path d="M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13"/><path d="M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>;
+const LogOut = (p) => <svg {...svgAttrs(p)}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>;
+const ShieldCheck = (p) => <svg {...svgAttrs(p)}><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>;
+const UserIcon = (p) => <svg {...svgAttrs(p)}><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>;
+const ArrowLeft = (p) => <svg {...svgAttrs(p)}><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>;
+const Save = (p) => <svg {...svgAttrs(p)}><path d="M5 3h11l4 4v14H5z"/><path d="M8 3v6h8V3"/><path d="M7 21v-8h10v8"/></svg>;
+const Settings = (p) => <svg {...svgAttrs(p)}><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>;
+const Lock = (p) => <svg {...svgAttrs(p)}><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>;
+const AlertCircle = (p) => <svg {...svgAttrs(p)}><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>;
+const CheckCircle2 = (p) => <svg {...svgAttrs(p)}><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>;
+const Loader2 = (p) => <svg {...svgAttrs(p)} className={`spin ${p.className||""}`}><circle cx="12" cy="12" r="9" opacity="0.25"/><path d="M21 12a9 9 0 0 0-9-9"/></svg>;
+const MapPin = (p) => <svg {...svgAttrs(p)}><path d="M12 22s7-6.5 7-12a7 7 0 1 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>;
+const Eye = (p) => <svg {...svgAttrs(p)}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>;
+const EyeOff = (p) => <svg {...svgAttrs(p)}><path d="M3 3l18 18"/><path d="M10.6 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a15.5 15.5 0 0 1-3.4 4.3M6.6 6.6C4 8.3 2 12 2 12s3.5 7 10 7c1.4 0 2.7-.3 3.9-.8"/><path d="M9.5 9.8a3 3 0 0 0 4.2 4.2"/></svg>;
+const ClipboardCheck = (p) => <svg {...svgAttrs(p)}><path d="M9 2h6v3H9z"/><rect x="5" y="4" width="14" height="18" rx="2"/><path d="M9 14l2 2 4-4"/></svg>;
+const FileText = (p) => <svg {...svgAttrs(p)}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h6M9 9h1"/></svg>;
+const WifiOff = (p) => <svg {...svgAttrs(p)}><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.5a10 10 0 0 1 3.5-2.3M19 12.5a10 10 0 0 0-4-2.6"/><path d="M12 20h.01"/></svg>;
+const X = XIcon;
+const User = UserIcon;
+
+/* ============================================================
+   DATA MASTER — Gudang & Material (Region 4: Sulawesi, Maluku & Papua)
+   ============================================================ */
+const GUDANG_LIST = [{"plant":"B3G6","nama":"GD PKG LUWUK BANGGAI","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"B3G7","nama":"GD PKG TOILI BANGGAI","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"B3G8","nama":"GD PKG KAYU AGUNG PARIMO","provinsi":"SULTENG","kabupaten":"PARIGI MOUTONG","wilayah":"REGION 4A"},{"plant":"B3GB","nama":"GD PKG LUWUK BANGGAI II","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"B3GD","nama":"PALU UTARA","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"B3I0","nama":"GD PKG Toili Banggai","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"B3IE","nama":"GD PKG PALU II","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"B477","nama":"BANGGAI - SULTENG","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"B478","nama":"MOROWALI - SULTENG","provinsi":"SULTENG","kabupaten":"MOROWALI","wilayah":"REGION 4A"},{"plant":"B479","nama":"TOLI-TOLI - SULTENG","provinsi":"SULTENG","kabupaten":"TOLITOLI","wilayah":"REGION 4A"},{"plant":"B480","nama":"PALU I TAIPA - SULTENG","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"B481","nama":"PALU II PANTOLOAN - SULTENG","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"B4CD","nama":"POSO - SULTENG","provinsi":"SULTENG","kabupaten":"POSO","wilayah":"REGION 4A"},{"plant":"B4CS","nama":"PARIGI MUOTONG - SULTENG","provinsi":"SULTENG","kabupaten":"PARIGI MOUTONG","wilayah":"REGION 4A"},{"plant":"D225","nama":"GD PANTOLOAN PALU","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"D242","nama":"GD GPP TAIPA PALU","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"D374","nama":"GD LUWUK BANGGAI","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"D375","nama":"GD TOILI BANGGAI","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"D376","nama":"GD MOROWALI","provinsi":"SULTENG","kabupaten":"MOROWALI","wilayah":"REGION 4A"},{"plant":"D377","nama":"GD KAYU AGUNG PARIMO","provinsi":"SULTENG","kabupaten":"PARIGI MOUTONG","wilayah":"REGION 4A"},{"plant":"D378","nama":"GD PARIGI PARIMO","provinsi":"SULTENG","kabupaten":"PARIGI MOUTONG","wilayah":"REGION 4A"},{"plant":"D379","nama":"GD BGR POSO","provinsi":"SULTENG","kabupaten":"POSO","wilayah":"REGION 4A"},{"plant":"D3EX","nama":"PKT BANGGAI","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"D3EY","nama":"PKT PALU I","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"D3EZ","nama":"PKT PARIGI MUOTONG","provinsi":"SULTENG","kabupaten":"PARIGI MOUTONG","wilayah":"REGION 4A"},{"plant":"D3FA","nama":"PKT TOLI-TOLI","provinsi":"SULTENG","kabupaten":"TOLITOLI","wilayah":"REGION 4A"},{"plant":"D3FD","nama":"PKT MOROWALI","provinsi":"SULTENG","kabupaten":"MOROWALI","wilayah":"REGION 4A"},{"plant":"D3FE","nama":"PKT PALU II","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"D3FF","nama":"PKT POSO","provinsi":"SULTENG","kabupaten":"POSO","wilayah":"REGION 4A"},{"plant":"D3FV","nama":"GD PKT LUWUK BANGGAI II","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"D3HQ","nama":"GD PKT Toili Banggai","provinsi":"SULTENG","kabupaten":"BANGGAI","wilayah":"REGION 4A"},{"plant":"D3HX","nama":"GD PKT PALU II","provinsi":"SULTENG","kabupaten":"PALU","wilayah":"REGION 4A"},{"plant":"D421","nama":"GD TOLITOLI","provinsi":"SULTENG","kabupaten":"TOLITOLI","wilayah":"REGION 4A"},{"plant":"B225","nama":"PKG MAKASSAR I","provinsi":"SULSEL","kabupaten":"MAKASSAR","wilayah":"REGION 4A"},{"plant":"B226","nama":"PKG MAKASSAR II","provinsi":"SULSEL","kabupaten":"MAKASSAR","wilayah":"REGION 4A"},{"plant":"B3G4","nama":"GD PKG TORAJA UTARA II","provinsi":"SULSEL","kabupaten":"TORAJA UTARA","wilayah":"REGION 4A"},{"plant":"B3G5","nama":"GD PKG ENREKANG II","provinsi":"SULSEL","kabupaten":"ENREKANG","wilayah":"REGION 4A"},{"plant":"B3HQ","nama":"GD PKG Jeneponto I","provinsi":"SULSEL","kabupaten":"JENEPONTO","wilayah":"REGION 4A"},{"plant":"B3HT","nama":"PKG BULUKUMBA I","provinsi":"SULSEL","kabupaten":"BULUKUMBA","wilayah":"REGION 4A"},{"plant":"B3HU","nama":"PKG BANTAENG","provinsi":"SULSEL","kabupaten":"BANTAENG","wilayah":"REGION 4A"},{"plant":"B3HY","nama":"GD PKG Sidrap IV","provinsi":"SULSEL","kabupaten":"SIDRAP","wilayah":"REGION 4A"},{"plant":"B3HZ","nama":"GD PKG Bulukumba II","provinsi":"SULSEL","kabupaten":"BULUKUMBA","wilayah":"REGION 4A"},{"plant":"B483","nama":"TAKALAR - SULSEL","provinsi":"SULSEL","kabupaten":"TAKALAR","wilayah":"REGION 4A"},{"plant":"B484","nama":"BARRU - SULSEL","provinsi":"SULSEL","kabupaten":"BARRU","wilayah":"REGION 4A"},{"plant":"B485","nama":"BONE I - SULSEL","provinsi":"SULSEL","kabupaten":"BONE","wilayah":"REGION 4A"},{"plant":"B486","nama":"BONE II - SULSEL","provinsi":"SULSEL","kabupaten":"BONE","wilayah":"REGION 4A"},{"plant":"B489","nama":"LUWU TIMUR - SULSEL","provinsi":"SULSEL","kabupaten":"LUWU TIMUR","wilayah":"REGION 4A"},{"plant":"B490","nama":"PARE-PARE - SULSEL","provinsi":"SULSEL","kabupaten":"PARE","wilayah":"REGION 4A"},{"plant":"B491","nama":"PALOPO - SULSEL","provinsi":"SULSEL","kabupaten":"PALOPO","wilayah":"REGION 4A"},{"plant":"B4AG","nama":"JENEPONTO - SULSEL","provinsi":"SULSEL","kabupaten":"JENEPONTO","wilayah":"REGION 4A"},{"plant":"B4AH","nama":"LUWU UTARA - SULSEL","provinsi":"SULSEL","kabupaten":"LUWU UTARA","wilayah":"REGION 4A"},{"plant":"B4AY","nama":"SOPPENG - SULSEL","provinsi":"SULSEL","kabupaten":"SOPPENG","wilayah":"REGION 4A"},{"plant":"B4BO","nama":"LUWU - SULSEL","provinsi":"SULSEL","kabupaten":"LUWU","wilayah":"REGION 4A"},{"plant":"B4BP","nama":"SIDRAP - SULSEL","provinsi":"SULSEL","kabupaten":"SIDRAP","wilayah":"REGION 4A"},{"plant":"B4BQ","nama":"SINJAI - SULSEL","provinsi":"SULSEL","kabupaten":"SINJAI","wilayah":"REGION 4A"},{"plant":"B4BU","nama":"WAJO II - SULSEL","provinsi":"SULSEL","kabupaten":"WAJO","wilayah":"REGION 4A"},{"plant":"B4CG","nama":"PINRANG - SULSEL","provinsi":"SULSEL","kabupaten":"PINRANG","wilayah":"REGION 4A"},{"plant":"D279","nama":"GD PKT MAKASSAR","provinsi":"SULSEL","kabupaten":"MAKASSAR","wilayah":"REGION 4A"},{"plant":"D380","nama":"GD BANTAENG","provinsi":"SULSEL","kabupaten":"BANTAENG","wilayah":"REGION 4A"},{"plant":"D381","nama":"GD BARRU","provinsi":"SULSEL","kabupaten":"BARRU","wilayah":"REGION 4A"},{"plant":"D383","nama":"GD HARYONO BONE","provinsi":"SULSEL","kabupaten":"BONE","wilayah":"REGION 4A"},{"plant":"D384","nama":"GD BULUKUMBA","provinsi":"SULSEL","kabupaten":"BULUKUMBA","wilayah":"REGION 4A"},{"plant":"D385","nama":"GD ENREKANG","provinsi":"SULSEL","kabupaten":"ENREKANG","wilayah":"REGION 4A"},{"plant":"D388","nama":"GD GPP PALOPO","provinsi":"SULSEL","kabupaten":"PALOPO","wilayah":"REGION 4A"},{"plant":"D389","nama":"GD GPP PARE PARE","provinsi":"SULSEL","kabupaten":"PAREPARE","wilayah":"REGION 4A"},{"plant":"D390","nama":"GD LUWU","provinsi":"SULSEL","kabupaten":"LUWU","wilayah":"REGION 4A"},{"plant":"D391","nama":"GD LUWU TIMUR","provinsi":"SULSEL","kabupaten":"LUWU TIMUR","wilayah":"REGION 4A"},{"plant":"D392","nama":"GD LUWU UTARA","provinsi":"SULSEL","kabupaten":"LUWU UTARA","wilayah":"REGION 4A"},{"plant":"D394","nama":"GD PINRANG","provinsi":"SULSEL","kabupaten":"PINRANG","wilayah":"REGION 4A"},{"plant":"D397","nama":"GD DUA PITUE SIDRAP","provinsi":"SULSEL","kabupaten":"SIDRAP","wilayah":"REGION 4A"},{"plant":"D398","nama":"GD SINJAI","provinsi":"SULSEL","kabupaten":"SINJAI","wilayah":"REGION 4A"},{"plant":"D399","nama":"GD SOPPENG","provinsi":"SULSEL","kabupaten":"SOPPENG","wilayah":"REGION 4A"},{"plant":"D3FN","nama":"GD TORAJA UTARA II","provinsi":"SULSEL","kabupaten":"TORAJA UTARA","wilayah":"REGION 4A"},{"plant":"D3FU","nama":"GD PKT TAKALAR II","provinsi":"SULSEL","kabupaten":"TAKALAR","wilayah":"REGION 4A"},{"plant":"D3FZ","nama":"PKT SIDRAP II","provinsi":"SULSEL","kabupaten":"SIDRAP","wilayah":"REGION 4A"},{"plant":"D434","nama":"GD TAKALAR","provinsi":"SULSEL","kabupaten":"TAKALAR","wilayah":"REGION 4A"},{"plant":"D436","nama":"GD TANA SITOLO WAJO","provinsi":"SULSEL","kabupaten":"WAJO","wilayah":"REGION 4A"},{"plant":"D437","nama":"GD PAMMANA WAJO","provinsi":"SULSEL","kabupaten":"WAJO","wilayah":"REGION 4A"},{"plant":"D438","nama":"GD PANGKEP","provinsi":"SULSEL","kabupaten":"PANGKEP","wilayah":"REGION 4A"},{"plant":"D534","nama":"GD PKT JENEPONTO","provinsi":"SULSEL","kabupaten":"JENEPONTO","wilayah":"REGION 4A"},{"plant":"D541","nama":"GD PKT BONE","provinsi":"SULSEL","kabupaten":"BONE","wilayah":"REGION 4A"},{"plant":"B3FC","nama":"GD PKG MAMUJU UTARA","provinsi":"SULBAR","kabupaten":"MAMUJU UTARA","wilayah":"REGION 4A"},{"plant":"B3HO","nama":"GD PKG Mamuju Tengah","provinsi":"SULBAR","kabupaten":"MAMUJU TENGAH","wilayah":"REGION 4A"},{"plant":"B497","nama":"POLMAN - SULBAR","provinsi":"SULBAR","kabupaten":"POLMAN","wilayah":"REGION 4A"},{"plant":"B498","nama":"MAMUJU - SULBAR","provinsi":"SULBAR","kabupaten":"MAMUJU","wilayah":"REGION 4A"},{"plant":"D249","nama":"GD MAMUJU","provinsi":"SULBAR","kabupaten":"MAMUJU","wilayah":"REGION 4A"},{"plant":"D3FX","nama":"PKT POLMAN III","provinsi":"SULBAR","kabupaten":"POLMAN","wilayah":"REGION 4A"},{"plant":"D439","nama":"GD POLMAN","provinsi":"SULBAR","kabupaten":"POLMAN","wilayah":"REGION 4A"},{"plant":"D440","nama":"GD MAMUJU UTARA","provinsi":"SULBAR","kabupaten":"MAMUJU UTARA","wilayah":"REGION 4A"},{"plant":"B474","nama":"BOLMONG KOTAMOBAGU - SULUT","provinsi":"SULUT","kabupaten":"KOTAMOBAGU","wilayah":"REGION 4B"},{"plant":"B475","nama":"BITUNG I - SULUT","provinsi":"SULUT","kabupaten":"BITUNG","wilayah":"REGION 4B"},{"plant":"B476","nama":"GD PKG SAGERAT BITUNG","provinsi":"SULUT","kabupaten":"BITUNG","wilayah":"REGION 4B"},{"plant":"B4B0","nama":"MINAHASA SELATAN - SULUT","provinsi":"SULUT","kabupaten":"MINAHASA SELATAN","wilayah":"REGION 4B"},{"plant":"B4EC","nama":"SANGKUP-BOLMUT","provinsi":"SULUT","kabupaten":"BOLAANG MONGONDOW UTARA","wilayah":"REGION 4B"},{"plant":"D240","nama":"GD GPP BITUNG","provinsi":"SULUT","kabupaten":"BITUNG","wilayah":"REGION 4B"},{"plant":"D304","nama":"GD TUNGOI KOTAMOBAGU","provinsi":"SULUT","kabupaten":"KOTAMOBAGU","wilayah":"REGION 4B"},{"plant":"D367","nama":"GD PKT SAGERAT BITUNG","provinsi":"SULUT","kabupaten":"BITUNG","wilayah":"REGION 4B"},{"plant":"D368","nama":"GD BGR DUMOGA BOLMONG","provinsi":"SULUT","kabupaten":"BOLAANG MONGONDOW","wilayah":"REGION 4B"},{"plant":"D369","nama":"GD SANGKUB BOLMUT","provinsi":"SULUT","kabupaten":"BOLAANG MONGONDOW UTARA","wilayah":"REGION 4B"},{"plant":"D3FB","nama":"PKT BITUNG II","provinsi":"SULUT","kabupaten":"BITUNG","wilayah":"REGION 4B"},{"plant":"D3FC","nama":"PKT MINAHASA SELATAN","provinsi":"SULUT","kabupaten":"MINAHASA SELATAN","wilayah":"REGION 4B"},{"plant":"D3FG","nama":"PKT BITUNG I","provinsi":"SULUT","kabupaten":"BITUNG","wilayah":"REGION 4B"},{"plant":"D3FH","nama":"PKT SANGKUP - BOLMUT","provinsi":"SULUT","kabupaten":"BOLAANG MONGONDOW UTARA","wilayah":"REGION 4B"},{"plant":"D537","nama":"GD PKT Minahasa","provinsi":"SULUT","kabupaten":"MINAHASA","wilayah":"REGION 4B"},{"plant":"B496","nama":"GORONTALO","provinsi":"GORONTALO","kabupaten":"GORONTALO","wilayah":"REGION 4B"},{"plant":"B4AZ","nama":"POHUWATU - GORONTALO","provinsi":"GORONTALO","kabupaten":"POHUWATO","wilayah":"REGION 4B"},{"plant":"B4BL","nama":"GORONTALO UTARA - GORONTALO","provinsi":"GORONTALO","kabupaten":"GORONTALO UTARA","wilayah":"REGION 4B"},{"plant":"B4BM","nama":"BOALEMO - GORONTALO","provinsi":"GORONTALO","kabupaten":"BOALEMO","wilayah":"REGION 4B"},{"plant":"D298","nama":"BOALEMO 2","provinsi":"GORONTALO","kabupaten":"BOALEMO","wilayah":"REGION 4B"},{"plant":"D299","nama":"GORONTALO III","provinsi":"GORONTALO","kabupaten":"GORONTALO","wilayah":"REGION 4B"},{"plant":"D371","nama":"GD GPP TELAGA GORONTALO","provinsi":"GORONTALO","kabupaten":"GORONTALO","wilayah":"REGION 4B"},{"plant":"D372","nama":"GD DELIMA MARISA POHUWATO","provinsi":"GORONTALO","kabupaten":"POHUWATO","wilayah":"REGION 4B"},{"plant":"D3ET","nama":"GD PKT GORONTALO II","provinsi":"GORONTALO","kabupaten":"GORONTALO","wilayah":"REGION 4B"},{"plant":"D3EU","nama":"PKT BOALEMO","provinsi":"GORONTALO","kabupaten":"BOALEMO","wilayah":"REGION 4B"},{"plant":"D3EV","nama":"PKT GORONTALO UTARA","provinsi":"GORONTALO","kabupaten":"GORONTALO UTARA","wilayah":"REGION 4B"},{"plant":"D3EW","nama":"PKT PAHUWATO","provinsi":"GORONTALO","kabupaten":"POHUWATO","wilayah":"REGION 4B"},{"plant":"B3G3","nama":"PKG TINANGGEA KONAWE SELATAN","provinsi":"SULTRA","kabupaten":"KONAWE SELATAN","wilayah":"REGION 4A"},{"plant":"B3I1","nama":"GD PKG Kolaka II","provinsi":"SULTRA","kabupaten":"KOLAKA","wilayah":"REGION 4A"},{"plant":"B3I2","nama":"GD PKG Tinanggea Konawe Selata","provinsi":"SULTRA","kabupaten":"KONAWE SELATAN","wilayah":"REGION 4A"},{"plant":"B492","nama":"KENDARI I - SULTRA","provinsi":"SULTRA","kabupaten":"KENDARI","wilayah":"REGION 4A"},{"plant":"B494","nama":"KENDARI III - SULTRA","provinsi":"SULTRA","kabupaten":"KENDARI","wilayah":"REGION 4A"},{"plant":"B495","nama":"BAU-BAU - SULTRA","provinsi":"SULTRA","kabupaten":"BAUBAU","wilayah":"REGION 4A"},{"plant":"B4AX","nama":"KOLAKA - SULTRA","provinsi":"SULTRA","kabupaten":"KOLAKA","wilayah":"REGION 4A"},{"plant":"B4BN","nama":"KOLAKA UTARA - SULTRA","provinsi":"SULTRA","kabupaten":"KOLAKA UTARA","wilayah":"REGION 4A"},{"plant":"D270","nama":"GD KOLAKA","provinsi":"SULTRA","kabupaten":"KOLAKA","wilayah":"REGION 4A"},{"plant":"D280","nama":"GD PKT KENDARI","provinsi":"SULTRA","kabupaten":"KENDARI","wilayah":"REGION 4A"},{"plant":"D406","nama":"GD BAU-BAU","provinsi":"SULTRA","kabupaten":"BAUBAU","wilayah":"REGION 4A"},{"plant":"D409","nama":"GD TINANGGEA KONAWE SELATAN","provinsi":"SULTRA","kabupaten":"KONAWE SELATAN","wilayah":"REGION 4A"},{"plant":"D420","nama":"GD LAPAI KOLAKA UTARA","provinsi":"SULTRA","kabupaten":"KOLAKA UTARA","wilayah":"REGION 4A"},{"plant":"B3FO","nama":"AMBON II","provinsi":"MALUKU","kabupaten":"AMBON","wilayah":"REGION 4B"},{"plant":"B499","nama":"KOBISONTA - MALUKU","provinsi":"MALUKU","kabupaten":"TUAL","wilayah":"REGION 4B"},{"plant":"B4DM","nama":"NAMLEA BURU","provinsi":"MALUKU","kabupaten":"BURU","wilayah":"REGION 4B"},{"plant":"B4A3","nama":"TERNATE - MALUKU UTARA","provinsi":"MALUKU UTARA","kabupaten":"TERNATE","wilayah":"REGION 4B"},{"plant":"B4CJ","nama":"HALMAHERA TMR II - MLUKU UTARA","provinsi":"MALUKU UTARA","kabupaten":"HALMAHERA TIMUR","wilayah":"REGION 4B"},{"plant":"B4CL","nama":"TOBELO II - MALUKU UTARA","provinsi":"MALUKU UTARA","kabupaten":"HALMAHERA UTARA","wilayah":"REGION 4B"},{"plant":"B4A7","nama":"MERAUKE I - PAPUA","provinsi":"PAPUA","kabupaten":"MERAUKE","wilayah":"REGION 4B"},{"plant":"B4A8","nama":"MERAUKE II - PAPUA","provinsi":"PAPUA","kabupaten":"MERAUKE","wilayah":"REGION 4B"},{"plant":"B4AA","nama":"KEEROM - PAPUA","provinsi":"PAPUA","kabupaten":"KEEROM","wilayah":"REGION 4B"},{"plant":"B4AB","nama":"NABIRE - PAPUA","provinsi":"PAPUA","kabupaten":"NABIRE","wilayah":"REGION 4B"},{"plant":"B4BR","nama":"BIAK NUMFOR - PAPUA","provinsi":"PAPUA","kabupaten":"BIAK NUMFOR","wilayah":"REGION 4B"},{"plant":"B4BT","nama":"TIMIKA II - PAPUA","provinsi":"PAPUA","kabupaten":"MIMIKA","wilayah":"REGION 4B"},{"plant":"B4DQ","nama":"WIRA USAHA SEJATI MERAUKE","provinsi":"PAPUA","kabupaten":"MERAUKE","wilayah":"REGION 4B"},{"plant":"B4DR","nama":"KOYA BARAT JAYAPURA","provinsi":"PAPUA","kabupaten":"JAYAPURA","wilayah":"REGION 4B"},{"plant":"B4A4","nama":"SORONG - PAPUA BARAT","provinsi":"PAPUA BARAT","kabupaten":"SORONG","wilayah":"REGION 4B"},{"plant":"B4BB","nama":"MANOKWARI II - PAPUA BARAT","provinsi":"PAPUA BARAT","kabupaten":"MANOKWARI","wilayah":"REGION 4B"}];
+const MATERIAL_LIST = [{"kode":"1000027","nama":"Purified Gypsum"},{"kode":"1000036","nama":"Urea SUB @50 KG"},{"kode":"1000037","nama":"Urea PRL NS @50 KG"},{"kode":"1000057","nama":"ZA SUB @50 KG"},{"kode":"1000058","nama":"ZA NS @50 KG"},{"kode":"1000059","nama":"ZK NS @50 KG"},{"kode":"1000060","nama":"ZK NS @20 KG"},{"kode":"1000070","nama":"NPK 12-11-20 +0,03B FUS NS @20KG"},{"kode":"1000071","nama":"NPK 12-11-20 +0,03B FUS NS @50KG"},{"kode":"1000074","nama":"NPK 12-12-17 +2Mg FUS NS @50KG"},{"kode":"1000076","nama":"FERTILIZER:PUPUK ORGANIK;GRANUL;40KG"},{"kode":"1000083","nama":"NPK 12-6-22 +3Mg FUS NS @50KG"},{"kode":"1000092","nama":"NPK 13-6-27 +4Mg+0,65B NS @50KG"},{"kode":"1000135","nama":"NPK 15-15-15 CHM CRH NAT Export"},{"kode":"1000136","nama":"NPK 15-15-15 CHM NS @50KG Export"},{"kode":"1000141","nama":"NPK 15-15-15 FUS NS @50KG"},{"kode":"1000145","nama":"NPK 15-15-15 KEBOMAS CHM NS @50KG"},{"kode":"1000147","nama":"NPK 15-15-15 SUB @50KG"},{"kode":"1000150","nama":"NPK 15-15-6 +4Mg FUS NS @50KG"},{"kode":"1000155","nama":"NPK 15-4-21 FUS NS @50KG"},{"kode":"1000156","nama":"NPK 15-8-21 FUS NS @50KG"},{"kode":"1000182","nama":"NPK 16-20-0 +13S CHM NS @50KG"},{"kode":"1000200","nama":"SP 36 NS @50KG"},{"kode":"1000201","nama":"DAP CHM NS @50KG"},{"kode":"1000216","nama":"NPK 20-20-0 +13S CHM CRH"},{"kode":"1000217","nama":"NPK 20-20-0 +13S CHM NS @50KG"},{"kode":"1000272","nama":"Petrocas @50KG"},{"kode":"1000274","nama":"Kaptan @50KG"},{"kode":"1000280","nama":"Mixtro"},{"kode":"1000283","nama":"FERTILIZER:SP-36;GRANUL;50KG"},{"kode":"1000288","nama":"NPK 15-15-15 UPSUS @50KG"},{"kode":"1000289","nama":"KCL @50KG"},{"kode":"1000291","nama":"Phospate Rock @50KG"},{"kode":"1000295","nama":"NPK 16-16-8 CHM @50KG"},{"kode":"1000331","nama":"Petrobiofertil @5KG"},{"kode":"1000383","nama":"NPK PHONSKA PLUS @25KG"},{"kode":"1000385","nama":"NPK PHONSKA PLUS @5KG"},{"kode":"1000472","nama":"NPK 15-10-12 CHM CRH"},{"kode":"1000504","nama":"NPK 15-10-18+4Mg FUS NS @50KG"},{"kode":"1000515","nama":"NPK 12-12-17+4Mg FUS NS @50KG"},{"kode":"1000516","nama":"NPK 16-4-25 FUS NS @50KG"},{"kode":"1000517","nama":"NPK 17-5-23 FUS NS @50KG"},{"kode":"1000520","nama":"NPK 15-2-17 FUS NS @50KG"},{"kode":"1000521","nama":"NPK 15-10-18 +2Mg FUS NS @50KG"},{"kode":"1001326","nama":"NPK 16-16-16 NITRAT FUS NS @20KG"},{"kode":"1001331","nama":"NPK 16-16-16 NITRAT FUS NS @50KG"},{"kode":"1001346","nama":"NPK 15-10-12 NS @50KG"},{"kode":"1001537","nama":"NPK 16-16-16 NITRAT FUS NS @25KG"},{"kode":"1001671","nama":"Nitralite NS @25KG"},{"kode":"1001696","nama":"NPK 12-11-20 PETRONINGRAT FUS NS @20KG"},{"kode":"1001805","nama":"UREA PRL NS @5KG"},{"kode":"1001838","nama":"NPK 15-10-12 SUB @50KG"},{"kode":"1001865","nama":"LIQUID ORG FERTILIZER;PHONSKA OCA;SUB;1L"},{"kode":"1001937","nama":"NPS PETRO NIPHOS CHM NS @25KG"},{"kode":"1001938","nama":"ZK NS @1KG"},{"kode":"1001946","nama":"SP 26 NS @25KG"},{"kode":"1001953","nama":"SP 26 NS @50KG"},{"kode":"1001981","nama":"NPK 5-10-10 PHONSKA ALAM FUS NS @25KG"},{"kode":"1002071","nama":"PHOSGREEN NS @50KG"},{"kode":"1002072","nama":"ZA PLUS;50KG"},{"kode":"1002601","nama":"PETROGANIK PREMIUM;NS;GRANUL;40KG"},{"kode":"1002603","nama":"PHOSGREEN NS @25KG"},{"kode":"1002718","nama":"ZA PLUS;25KG"},{"kode":"1002731","nama":"NITREA PRL NS @50KG"},{"kode":"1003075","nama":"NPK 15-8-10 FUS NS @50KG"},{"kode":"1003076","nama":"NPK 15-8-10 FUS NS @25KG"},{"kode":"1003077","nama":"NPK 15-10-10 FUS NS @50KG"},{"kode":"1003078","nama":"NPK 15-10-10 FUS NS @25KG"},{"kode":"5000006","nama":"SACK:AMONIUM SULFAT;ZA;SUB;50KG;NPB"},{"kode":"5000013","nama":"SACK:UREA;NS;50KG"},{"kode":"5000031","nama":"SACK:NPK;15-15-15;SUB;50KG"},{"kode":"5000045","nama":"Kantong Pupuk Organik @40 KG Subsidi"},{"kode":"5000100","nama":"SACK:SUPER FOSFAT;SP-36;SUB;50KG;NPB"},{"kode":"5000353","nama":"SACK:PHONSKA PLUS;NS;PP;25KG"},{"kode":"5000751","nama":"SACK:PETRO NINGRAT;NS;20KG;TRANSPARENT"},{"kode":"5000781","nama":"SACK:NPS PETRO NIPHOS;TRANSPARENT;25KG"},{"kode":"5000795","nama":"KANTONG:NPK;15-10-12;50KG;SUBSIDI"},{"kode":"5000825","nama":"SACK:SUPER FOSFAT;SP-26;25KG;LAMINATING"},{"kode":"5000864","nama":"SACK:PHOSGREEN;50KG"},{"kode":"5000865","nama":"SACK:ZA PLUS;50KG"},{"kode":"5000905","nama":"SACK:ZA PLUS;25KG"},{"kode":"1000054","nama":"UREA GRN NS @50 KG"},{"kode":"1000055","nama":"UREA GRN NS @1000 KG"},{"kode":"1000062","nama":"NPK 10,5-0-30 BLD NS @50KG"},{"kode":"1000063","nama":"NPK 10-0-30 +0,5B FUS NS @50KG"},{"kode":"1000065","nama":"NPK 10-25-27 BLD NS @50KG"},{"kode":"1000066","nama":"NPK 10-26-26 BLD NS @50KG"},{"kode":"1000067","nama":"NPK 10-5-30 FUS NS @50KG"},{"kode":"1000073","nama":"NPK 12-12-17 +2Mg BLD NS @50KG"},{"kode":"1000079","nama":"NPK 12-12-17 +2Mg+TE FUS NS @50KG"},{"kode":"1000085","nama":"NPK 12-6-22 +4Mg BLD NS @50KG"},{"kode":"1000086","nama":"NPK 12-6-22 +4Mg FUS NS @50KG"},{"kode":"1000087","nama":"NPK 12-6-27 +4Mg BLD NS @50KG"},{"kode":"1000089","nama":"NPK 13-6-26 FUS NS @50KG"},{"kode":"1000096","nama":"NPK 13-6-27-4 FUS NS @50KG"},{"kode":"1000097","nama":"NPK 13-6-27-4+0,65B BLD NS @50KG"},{"kode":"1000098","nama":"NPK 13-6-27-4+0,65B FUS NS @50KG"},{"kode":"1000105","nama":"NPK 13-8-27 +4Mg+0,5B BLD NS @50KG"},{"kode":"1000113","nama":"NPK 14-7-24 FUS NS @50KG"},{"kode":"1000118","nama":"NPK 15-0-15 BLD NS @50KG"},{"kode":"1000126","nama":"NPK 15-10-23 BLD NS @50KG"},{"kode":"1000137","nama":"NPK 15-15-15 BLD SUB @50KG"},{"kode":"1000138","nama":"NPK 15-15-15 SUB @50KG Agro"},{"kode":"1000139","nama":"NPK 15-15-15 DOLOMITE FUS NS @50KG"},{"kode":"1000143","nama":"NPK 15-15-15 BLD NS @50KG"},{"kode":"1000146","nama":"NPK 15-15-15+S FUS NS @50KG"},{"kode":"1000149","nama":"NPK 15-15-6 +4Mg BLD NS @50KG"},{"kode":"1000152","nama":"NPK 12-6-16 BLD NS @50KG"},{"kode":"1000153","nama":"NPK 15-15-6 +4Mg+TE FUS NS @50KG"},{"kode":"1000154","nama":"NPK 15-25-20 BLD NS @50KG"},{"kode":"1000159","nama":"NPK 15-9-17 BLD NS @50KG"},{"kode":"1000166","nama":"NPK 16-11-21 +1TE BLD NS @50KG"},{"kode":"1000167","nama":"NPK 16-11-21 +1TE FUS NS @50KG"},{"kode":"1000172","nama":"NPK 16-12-21 +1TE FUS NS @50KG"},{"kode":"1000174","nama":"NPK 12-6-18 BLD NS @50KG"},{"kode":"1000175","nama":"NPK 16-16-16 BLD NS @50KG"},{"kode":"1000183","nama":"NPK 16-4-25 FUS NS @50KG"},{"kode":"1000185","nama":"NPK 16-6-23 FUS NS @50KG"},{"kode":"1000188","nama":"NPK 16-7-17 +1B+1TE FUS NS @50KG"},{"kode":"1000194","nama":"NPK 17-7-20 FUS NS @50KG"},{"kode":"1000198","nama":"NPK 18-10-14 +4Mg BLD NS @50KG"},{"kode":"1000199","nama":"NPK 18-10-15 +MgO+CaO+S+1TE BLD NS @50KG"},{"kode":"1000203","nama":"NPK 19-0-32 +3,5S BLD NS @50KG"},{"kode":"1000205","nama":"NPK 20-0-30 BLD NS @50KG"},{"kode":"1000208","nama":"NPK 20-10-10 BLD SUB @50KG"},{"kode":"1000210","nama":"NPK 20-10-10 FUS SUB @50KG"},{"kode":"1000211","nama":"NPK 20-10-10 BLD NS @50KG"},{"kode":"1000212","nama":"NPK 20-10-10 FUS NS @50KG"},{"kode":"1000213","nama":"NPK 20-10-15 BLD NS @50KG"},{"kode":"1000215","nama":"NPK 20-15-15 BLD NS @50KG"},{"kode":"1000220","nama":"NPK 20-6-6 BLD NS @50KG"},{"kode":"1000221","nama":"NPK 21-0-32 BLD NS @50KG"},{"kode":"1000230","nama":"NPK 41-1-1 BLD NS @50KG"},{"kode":"1000231","nama":"NPK 44-1-1 BLD NS @50KG"},{"kode":"1000232","nama":"NPK 9-20-8-4 BLD NS @50KG"},{"kode":"1000354","nama":"NPK 18-11-18 BLD NS @50KG"},{"kode":"1000355","nama":"NPK 13-6-27 +4MgO  BLD NS @50KG"},{"kode":"1000356","nama":"NPK 13-9-2 +3MgO BLD NS @50KG"},{"kode":"1000357","nama":"NPK 41-4-1 BLD NS @50KG"},{"kode":"1000358","nama":"NPK 10-6-21 +2MgO BLD NS @50KG"},{"kode":"1000359","nama":"NPK 14-4-20 BLD NS @50KG"},{"kode":"1000360","nama":"NPK 16-4-25 BLD NS @50KG"},{"kode":"1000361","nama":"Petroganik SUB @40 KG"},{"kode":"1000362","nama":"Ze-organik SUB @40 KG"},{"kode":"1000363","nama":"Ze-organik SUB @20 KG"},{"kode":"1000376","nama":"NPK 15-7-23 FUS NS @50KG"},{"kode":"1000447","nama":"NPK 25-7-7 BLD NS @50KG"},{"kode":"1000497","nama":"NPK 18-18-18 BLD NS @50KG"},{"kode":"1000498","nama":"NPK 12-6-27 +2Mg BLD NS @50KG"},{"kode":"1000499","nama":"NPK 27-6-10 +2Mg BLD NS @50KG"},{"kode":"1000500","nama":"NPK 12-6-22 +3Mg BLD NS @50KG"},{"kode":"1000501","nama":"NPK 15-10-20 +3Mg BLD NS @50KG"},{"kode":"1000502","nama":"NPK 12-6-27 +4Mg+1B BLD NS @50KG"},{"kode":"1000637","nama":"NPK 16-5-24 FUS NS @50KG"},{"kode":"1000847","nama":"NPK 8-27-8 BLD NS @50KG"},{"kode":"1000898","nama":"NPK 20-10-10 BLD NS @20KG"},{"kode":"1000940","nama":"Urea PRL NS @20 KG"},{"kode":"1001222","nama":"NPK 16-16-16 BLD NS @20KG"},{"kode":"1001298","nama":"NPK 12-12-17 +2Mg BLD NS @20KG"},{"kode":"1001301","nama":"NPK 15-15-15 NS BLD NS @20KG"},{"kode":"1001302","nama":"NPK 15-15-6 +4Mg BLD NS @20KG"},{"kode":"1001303","nama":"NPK 12-6-27 +4Mg BLD NS@20KG"},{"kode":"1001304","nama":"NPK 13-6-27 +4Mg BLD NS @20KG"},{"kode":"1001305","nama":"NPK 8-15-19 +2Mg BLD NS @20KG"},{"kode":"1001548","nama":"NPK 20-10-10 BLD NS @5KG"},{"kode":"1001751","nama":"NPK 14-12-16-4Mgo BLD Kakao SUB @50KG"},{"kode":"1002121","nama":"NPK 13-6-27-4+1TE FUS NS @50KG"},{"kode":"1003170","nama":"UREA REJECT"},{"kode":"1003171","nama":"UREA SAPUAN"},{"kode":"1003172","nama":"NPK REJECT"},{"kode":"1003174","nama":"NPK SAPUAN"},{"kode":"1003175","nama":"ORGANIK SAPUAN"},{"kode":"5000018","nama":"KANTONG:UREA;JUMBO;1000KG;POLYPROPYLENE"},{"kode":"5000021","nama":"KANTONG:UREA;GRANUL;50KG"},{"kode":"5000022","nama":"KANTONG:UREA;PRILL;50KG;NONSUB"},{"kode":"5000024","nama":"SACK:UREA;PIHC;SS;50KG"},{"kode":"5000028","nama":"SACK;NPK;NS;50KG"},{"kode":"5000029","nama":"KARUNG:NPK;PELANGI;UNGGUL POLOS;NS;50KG"},{"kode":"5000032","nama":"KANTONG:NPK BLD;15-15-15;@50KG SUB"},{"kode":"5000098","nama":"KARUNG NPK PHONSKA 15-15-15SUB PIHC 50KG"},{"kode":"5000182","nama":"SACK:NPK  FUSION;MAXI 12-12-17-2;"},{"kode":"5000194","nama":"KARUNG:NPK;PELANGI;POLOS;50KG"},{"kode":"5000232","nama":"SACK:UREA GRANUL;PIHC;SUB;50KG"},{"kode":"5000362","nama":"KANTONG:NPK;20-10-10;NS;20KG"},{"kode":"5000363","nama":"KANTONG:NPK;RETAIL;20KG"},{"kode":"5000467","nama":"KANTONG:UREA;GRANUL;20KG"},{"kode":"5000470","nama":"KANTONG:NPK;RETAIL;5KG"},{"kode":"5000472","nama":"KANTONG:NPK;16-16-16;50KG"},{"kode":"5000659","nama":"KANTONG:NPK PELANGI;14-12-16-4;50KG;SUBS"},{"kode":"5000750","nama":"KANTONG:NPK;20-10-10;NS;50KG"},{"kode":"5000785","nama":"KANTONG:NPK;15-15-15;50KG;NON SUBSIDI;"},{"kode":"5000786","nama":"KANTONG:NPK;13-6-27-4;50KG;NON SUBSIDI;"},{"kode":"5000787","nama":"KANTONG:NPK;12-12-17-2;50KG;NON SUBSIDI;"},{"kode":"5000788","nama":"KANTONG:NPK;15-15-6-4;50KG;NON SUBSIDI;"},{"kode":"5000845","nama":"SACK:SINGLEBRAND;NITREA;GRANUL;50KG"},{"kode":"5000847","nama":"SACK:SINGLEBRAND;NITREA;PRILL;50KG"},{"kode":"1003404","nama":"NPK Reject 14-12-16-4Mgo BLD Kakao NS"}];
+
+/* ============================================================
+   OPSI STATIS
+   ============================================================ */
+const PROVINSI_LABELS = {
+  SULTENG: "Sulawesi Tengah", SULSEL: "Sulawesi Selatan", SULBAR: "Sulawesi Barat",
+  SULUT: "Sulawesi Utara", SULTRA: "Sulawesi Tenggara", GORONTALO: "Gorontalo",
+  MALUKU: "Maluku", "MALUKU UTARA": "Maluku Utara", PAPUA: "Papua", "PAPUA BARAT": "Papua Barat",
+};
+const PROVINSI_KEYS = [...new Set(GUDANG_LIST.map((g) => g.provinsi))].sort((a, b) =>
+  (PROVINSI_LABELS[a] || a).localeCompare(PROVINSI_LABELS[b] || b)
+);
+const PRODUSEN_LIST = [
+  "PT Petrokimia Gresik (PKG)", "PT Pupuk Kaltim (PKT)",
+  "PT Pupuk Sriwidjaja Palembang (Pusri)", "PT Pupuk Kujang",
+  "PT Pupuk Iskandar Muda (PIM)", "Produsen Lain",
+];
+const JENIS_OPTIONS = ["Urea", "NPK", "SP-36", "SP-26", "ZA", "ZK", "DAP", "KCL", "Organik", "Gypsum", "Phosphate", "Lainnya"];
+const SUBSIDI_OPTIONS = ["Subsidi", "Non Subsidi"];
+const STATUS_SISTEM_OPTIONS = ["Sesuai Sistem", "Tidak Sesuai", "Belum Diverifikasi"];
+const KONDISI_KEMASAN_OPTIONS = ["Baik", "Rusak Ringan", "Rusak Berat"];
+const KONDISI_PRODUK_OPTIONS = ["Baik", "Menggumpal", "Rusak/Basah"];
+const FIELD_KEYS = [
+  "id","tanggalLapor","petugas","reporterId","plant","namaGudang","provinsi","kabupaten","wilayah",
+  "kodeMaterial","deskripsiMaterial","jenisPupuk","subsidi","produsen","statusSistem",
+  "stokBulanLalu","stokBulanIni","selisih","penyebabSelisih","tanggalTerima","tanggalKadaluarsa",
+  "kondisiKemasan","kondisiProduk","npb","npp","keterangan","createdAt","updatedAt","updatedBy",
+];
+
+/* ============================================================
+   HELPER
+   ============================================================ */
+function titleCase(str) {
+  if (!str) return "";
+  return str.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+}
+function todayISO() {
+  const d = new Date();
+  return d.toISOString().slice(0, 10);
+}
+function formatTanggalIndo(iso) {
+  if (!iso) return "";
+  const d = new Date(iso + "T00:00:00");
+  if (isNaN(d)) return "";
+  return d.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+function formatTanggalShort(iso) {
+  if (!iso) return "-";
+  const d = new Date(String(iso).slice(0,10) + "T00:00:00");
+  if (isNaN(d)) return "-";
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+function monthKeyOf(iso) {
+  if (!iso) return "";
+  return String(iso).slice(0, 7);
+}
+function currentMonthKey() {
+  return todayISO().slice(0, 7);
+}
+function shiftMonthKey(mk, delta) {
+  const [y, m] = mk.split("-").map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+function formatMonthLabel(mk) {
+  const [y, m] = mk.split("-").map(Number);
+  const d = new Date(y, m - 1, 1);
+  return d.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+}
+function genId() {
+  return "e_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+}
+function guessJenis(nama) {
+  const n = (nama || "").toUpperCase();
+  if (n.includes("UREA")) return "Urea";
+  if (n.includes("NPK")) return "NPK";
+  if (n.includes("ORGANIK")) return "Organik";
+  if (n.includes("SP-36") || n.includes("SP 36") || n.includes("SP36")) return "SP-36";
+  if (n.includes("SP-26") || n.includes("SP 26") || n.includes("SP26")) return "SP-26";
+  if (n.includes("ZA")) return "ZA";
+  if (n.includes("ZK")) return "ZK";
+  if (n.includes("DAP")) return "DAP";
+  if (n.includes("KCL")) return "KCL";
+  if (n.includes("GYPSUM")) return "Gypsum";
+  if (n.includes("PHOS")) return "Phosphate";
+  return "Lainnya";
+}
+function guessSubsidi(nama) {
+  const n = (nama || "").toUpperCase();
+  const tokens = n.split(/[^A-Z0-9]+/);
+  if (tokens.includes("SUB") || n.includes("SUBSIDI")) return "Subsidi";
+  if (tokens.includes("NS") || n.includes("NON SUBSIDI") || n.includes("NONSUB")) return "Non Subsidi";
+  return "";
+}
+function guessProdusen(namaGudang) {
+  const n = (namaGudang || "").toUpperCase();
+  if (n.includes("PKG")) return "PT Petrokimia Gresik (PKG)";
+  if (n.includes("PKT")) return "PT Pupuk Kaltim (PKT)";
+  return "";
+}
+function needsAttention(e) {
+  const reasons = [];
+  const selisih = Number(e.selisih) || 0;
+  if (selisih !== 0) reasons.push(`Selisih ${selisih > 0 ? "+" : ""}${selisih} Ton`);
+  if (e.kondisiKemasan && e.kondisiKemasan !== "Baik") reasons.push(`Kemasan ${e.kondisiKemasan}`);
+  if (e.kondisiProduk && e.kondisiProduk !== "Baik") reasons.push(`Produk ${e.kondisiProduk}`);
+  if (e.statusSistem === "Tidak Sesuai") reasons.push("Tidak sesuai sistem");
+  if (e.tanggalKadaluarsa) {
+    const diff = Math.floor((new Date(e.tanggalKadaluarsa) - new Date(todayISO())) / 86400000);
+    if (diff < 0) reasons.push("Sudah kadaluarsa");
+    else if (diff <= 60) reasons.push(`Kadaluarsa ${diff} hari lagi`);
+  }
+  return reasons;
+}
+/* ============================================================
+   LAPISAN API — Google Sheets via Google Apps Script
+   ============================================================ */
+function isConfigured() {
+  return APPS_SCRIPT_URL && !APPS_SCRIPT_URL.includes("TEMPEL_URL");
+}
+async function apiCall(action, payload) {
+  if (!isConfigured()) {
+    const e = new Error("belum-dikonfigurasi");
+    throw e;
+  }
+  let res;
+  try {
+    res = await fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ action, payload, token: APP_TOKEN }),
+    });
+  } catch (err) {
+    throw new Error("jaringan");
+  }
+  if (!res.ok) throw new Error("jaringan");
+  let json;
+  try { json = await res.json(); } catch (err) { throw new Error("respons-tidak-valid"); }
+  if (json && json.error) throw new Error(json.error);
+  return json;
+}
+function apiErrorMessage(err) {
+  const msg = String((err && err.message) || err || "");
+  if (msg.includes("belum-dikonfigurasi")) return "Aplikasi belum terhubung ke Google Sheets.";
+  if (msg.includes("jaringan")) return "Tidak ada koneksi internet. Coba lagi.";
+  if (msg.includes("unauthorized")) return "Token aplikasi tidak cocok dengan server.";
+  return "Gagal terhubung ke server. Coba lagi.";
+}
+async function apiListEntries() {
+  const r = await apiCall("list");
+  return (r && r.entries) || [];
+}
+async function apiAddEntry(entry) { return apiCall("add", entry); }
+async function apiUpdateEntry(id, data) { return apiCall("update", { id, data }); }
+async function apiDeleteEntry(id) { return apiCall("delete", { id }); }
+async function apiGetPin() {
+  const r = await apiCall("getPin");
+  return (r && r.pin) || "8888";
+}
+async function apiSetPin(pin) { return apiCall("setPin", { pin }); }
+
+/* ============================================================
+   PROFIL PERANGKAT — localStorage (khusus perangkat ini saja)
+   ============================================================ */
+const PROFILE_KEY = "stok-gudang:profile";
+async function loadProfile() {
+  try {
+    const raw = window.localStorage.getItem(PROFILE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+async function saveProfile(p) {
+  try { window.localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); return true; }
+  catch (e) { return false; }
+}
+async function clearProfileStorage() {
+  try { window.localStorage.removeItem(PROFILE_KEY); } catch (e) {}
+}
+/* ============================================================
+   UI ATOMS
+   ============================================================ */
+function Field({ label, required, children, hint }) {
+  return (
+    <div>
+      <label className="block text-xs font-medium text-stone-500 mb-1.5">
+        {label}{required && <span className="text-red-500 ml-0.5">*</span>}
+      </label>
+      {children}
+      {hint && <div className="text-[11px] text-stone-400 mt-1">{hint}</div>}
+    </div>
+  );
+}
+function TextInput({ value, onChange, placeholder, type = "text", ...rest }) {
+  return (
+    <input
+      type={type}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-800 placeholder-stone-400 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+      {...rest}
+    />
+  );
+}
+function TextArea({ value, onChange, placeholder, rows = 3 }) {
+  return (
+    <textarea
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      rows={rows}
+      className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-800 placeholder-stone-400 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100 resize-none"
+    />
+  );
+}
+function SelectInput({ value, onChange, options, placeholder }) {
+  return (
+    <div className="relative">
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full appearance-none rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm text-stone-800 outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100 pr-9"
+      >
+        {placeholder && <option value="">{placeholder}</option>}
+        {options.map((o) => (
+          <option key={o} value={o}>{o}</option>
+        ))}
+      </select>
+      <ChevronDown size={15} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-stone-400" />
+    </div>
+  );
+}
+function PillGroup({ value, onChange, options, tone }) {
+  const colorFor = (opt) => {
+    if (tone !== "status") return null;
+    if (opt === "Baik") return "emerald";
+    if (opt === "Sesuai Sistem") return "emerald";
+    if (opt === "Rusak Berat" || opt === "Tidak Sesuai" || opt === "Rusak/Basah") return "red";
+    return "amber";
+  };
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((o) => {
+        const active = value === o;
+        const c = colorFor(o);
+        let activeClasses = "bg-slate-800 text-white border-slate-800";
+        if (active && c === "emerald") activeClasses = "bg-emerald-600 text-white border-emerald-600";
+        if (active && c === "red") activeClasses = "bg-red-600 text-white border-red-600";
+        if (active && c === "amber") activeClasses = "bg-amber-500 text-white border-amber-500";
+        return (
+          <button
+            type="button"
+            key={o}
+            onClick={() => onChange(o)}
+            className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
+              active ? activeClasses : "bg-white text-stone-600 border-stone-200"
+            }`}
+          >
+            {o}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+function SectionCard({ title, icon: Icon, children, defaultOpen = true, badge }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between px-4 py-3.5"
+      >
+        <div className="flex items-center gap-2.5">
+          {Icon && (
+            <div className="w-7 h-7 rounded-lg bg-stone-100 flex items-center justify-center text-stone-500">
+              <Icon size={14} />
+            </div>
+          )}
+          <span className="font-semibold text-[13.5px] text-stone-800">{title}</span>
+          {badge}
+        </div>
+        <ChevronDown size={16} className={`text-stone-400 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="px-4 pb-4 space-y-3.5 border-t border-stone-50 pt-3.5">{children}</div>}
+    </div>
+  );
+}
+function PickerField({ label, required, displayValue, sub, placeholder, onOpen }) {
+  return (
+    <Field label={label} required={required}>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="w-full flex items-center justify-between rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-left"
+      >
+        <span className="min-w-0">
+          <span className={`block text-sm truncate ${displayValue ? "text-stone-800" : "text-stone-400"}`}>
+            {displayValue || placeholder}
+          </span>
+          {sub && <span className="block text-[11px] text-stone-400 truncate">{sub}</span>}
+        </span>
+        <ChevronRight size={16} className="text-stone-400 shrink-0 ml-2" />
+      </button>
+    </Field>
+  );
+}
+function SearchPicker({ title, items, renderItem, getKey, matches, onSelect, onClose }) {
+  const [q, setQ] = useState("");
+  const filtered = useMemo(() => {
+    if (!q.trim()) return items;
+    const lower = q.toLowerCase();
+    return items.filter((it) => matches(it, lower));
+  }, [q, items]);
+  return (
+    <div className="fixed inset-0 z-[70] bg-white flex flex-col">
+      <div className="flex items-center gap-3 px-4 py-3.5 border-b border-stone-100 shrink-0">
+        <button onClick={onClose} className="p-1 -ml-1 text-stone-500">
+          <ArrowLeft size={20} />
+        </button>
+        <div className="font-semibold text-stone-800 text-[15px]">{title}</div>
+      </div>
+      <div className="p-3 border-b border-stone-100 shrink-0">
+        <div className="relative">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Cari..."
+            className="w-full pl-9 pr-8 py-2.5 rounded-xl bg-stone-100 text-sm outline-none"
+          />
+          {q && (
+            <button onClick={() => setQ("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400">
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto">
+        {filtered.length === 0 && (
+          <div className="text-center text-stone-400 text-sm py-12">Tidak ditemukan</div>
+        )}
+        {filtered.map((it) => (
+          <button
+            key={getKey(it)}
+            onClick={() => onSelect(it)}
+            className="w-full text-left px-4 py-3 border-b border-stone-50 active:bg-stone-50"
+          >
+            {renderItem(it)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+function StatCard({ label, value, icon: Icon, tone }) {
+  const tones = {
+    blue: "bg-blue-50 text-blue-600",
+    green: "bg-emerald-50 text-emerald-600",
+    gray: "bg-stone-100 text-stone-600",
+    amber: "bg-amber-50 text-amber-600",
+    red: "bg-red-50 text-red-600",
+  };
+  return (
+    <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
+      <div className={`w-8 h-8 rounded-lg flex items-center justify-center mb-3 ${tones[tone]}`}>
+        <Icon size={16} />
+      </div>
+      <div className="text-xl font-bold text-stone-800 leading-tight">{value}</div>
+      <div className="text-xs text-stone-500 mt-0.5 leading-tight">{label}</div>
+    </div>
+  );
+}
+function AttentionTags({ reasons }) {
+  if (!reasons.length) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5 mt-2">
+      {reasons.map((r, i) => (
+        <span key={i} className="text-[10.5px] font-medium px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-100">
+          {r}
+        </span>
+      ))}
+    </div>
+  );
+}
+function EntryCard({ entry, onClick, actionable }) {
+  const reasons = needsAttention(entry);
+  const selisih = Number(entry.selisih) || 0;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full text-left bg-white rounded-2xl border border-stone-100 shadow-sm p-3.5 active:bg-stone-50"
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-stone-800 truncate">{entry.namaGudang}</div>
+          <div className="text-xs text-stone-500 truncate mt-0.5">{entry.deskripsiMaterial}</div>
+        </div>
+        {actionable && <ChevronRight size={16} className="text-stone-300 shrink-0 mt-0.5" />}
+      </div>
+      <div className="flex items-center justify-between mt-2.5">
+        <div className="text-[11px] text-stone-400">{formatTanggalShort(entry.tanggalLapor)} &middot; {entry.petugas}</div>
+        <div
+          className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+            selisih === 0
+              ? "bg-stone-100 text-stone-500"
+              : selisih < 0
+              ? "bg-red-50 text-red-600"
+              : "bg-blue-50 text-blue-600"
+          }`}
+        >
+          {selisih === 0 ? "Sesuai" : `${selisih > 0 ? "+" : ""}${selisih} Ton`}
+        </div>
+      </div>
+      <AttentionTags reasons={reasons} />
+    </button>
+  );
+}
+function Toast({ toast }) {
+  if (!toast) return null;
+  const isError = toast.type === "error";
+  return (
+    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[90] max-w-[90%]">
+      <div
+        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white ${
+          isError ? "bg-red-600" : "bg-slate-800"
+        }`}
+      >
+        {isError ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}
+        {toast.msg}
+      </div>
+    </div>
+  );
+}
+/* ============================================================
+   LOADING / ONBOARDING SCREENS
+   ============================================================ */
+function LoadingScreen() {
+  return (
+    <div className="h-full flex flex-col items-center justify-center bg-[#f6f4ef] gap-3">
+      <Loader2 size={26} className="animate-spin text-slate-400" />
+      <div className="text-sm text-stone-400">Memuat aplikasi...</div>
+    </div>
+  );
+}
+function BrandHeader() {
+  return (
+    <div className="flex flex-col items-center gap-3 mb-8">
+      <div className="w-14 h-14 rounded-2xl bg-slate-800 flex items-center justify-center">
+        <Warehouse size={26} className="text-amber-400" />
+      </div>
+      <div className="text-center">
+        <div className="font-bold text-lg text-stone-800">Dashboard Stok Gudang</div>
+        <div className="text-xs text-stone-500 mt-0.5">Region 4 — Sulawesi, Maluku &amp; Papua</div>
+      </div>
+    </div>
+  );
+}
+function RoleSelectScreen({ onPickAdmin, onPickPetugas }) {
+  return (
+    <div className="h-full flex flex-col justify-center bg-[#f6f4ef] px-6 py-10">
+      <BrandHeader />
+      <div className="text-xs font-semibold text-stone-400 uppercase tracking-wide mb-3 px-1">Masuk sebagai</div>
+      <div className="space-y-3">
+        <button
+          onClick={onPickPetugas}
+          className="w-full bg-white rounded-2xl border border-stone-100 shadow-sm p-4 flex items-center gap-3.5 text-left active:bg-stone-50"
+        >
+          <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <ClipboardCheck size={20} />
+          </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-stone-800 text-sm">Petugas Lapangan</div>
+            <div className="text-xs text-stone-500 mt-0.5">Tambahkan laporan kondisi stok gudang</div>
+          </div>
+          <ChevronRight size={18} className="text-stone-300 ml-auto shrink-0" />
+        </button>
+        <button
+          onClick={onPickAdmin}
+          className="w-full bg-white rounded-2xl border border-stone-100 shadow-sm p-4 flex items-center gap-3.5 text-left active:bg-stone-50"
+        >
+          <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+            <ShieldCheck size={20} />
+          </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-stone-800 text-sm">Admin</div>
+            <div className="text-xs text-stone-500 mt-0.5">Pantau seluruh gudang &amp; koreksi data</div>
+          </div>
+          <ChevronRight size={18} className="text-stone-300 ml-auto shrink-0" />
+        </button>
+      </div>
+    </div>
+  );
+}
+function PetugasSetupScreen({ onBack, onSubmit }) {
+  const [name, setName] = useState("");
+  return (
+    <div className="h-full flex flex-col bg-[#f6f4ef]">
+      <div className="flex items-center gap-3 px-4 py-3.5">
+        <button onClick={onBack} className="p-1 -ml-1 text-stone-500">
+          <ArrowLeft size={20} />
+        </button>
+      </div>
+      <div className="flex-1 flex flex-col justify-center px-6 -mt-10">
+        <BrandHeader />
+        <Field label="Nama Petugas" required>
+          <TextInput value={name} onChange={setName} placeholder="Tulis nama lengkap Anda" autoFocus />
+        </Field>
+        <button
+          disabled={!name.trim()}
+          onClick={() => onSubmit(name.trim())}
+          className="mt-4 w-full bg-slate-800 disabled:bg-stone-300 text-white font-semibold text-sm rounded-xl py-3 active:bg-slate-900"
+        >
+          Mulai Lapor Stok
+        </button>
+        <div className="text-[11px] text-stone-400 text-center mt-3">
+          Nama akan tersimpan di perangkat ini agar tidak perlu diisi ulang.
+        </div>
+      </div>
+    </div>
+  );
+}
+function AdminPinScreen({ correctPin, onBack, onSuccess }) {
+  const [name, setName] = useState("");
+  const [pin, setPin] = useState("");
+  const [show, setShow] = useState(false);
+  const [error, setError] = useState("");
+  function submit() {
+    if (!name.trim()) { setError("Nama admin wajib diisi"); return; }
+    if (pin !== correctPin) { setError("PIN salah, coba lagi"); return; }
+    onSuccess(name.trim());
+  }
+  return (
+    <div className="h-full flex flex-col bg-[#f6f4ef]">
+      <div className="flex items-center gap-3 px-4 py-3.5">
+        <button onClick={onBack} className="p-1 -ml-1 text-stone-500">
+          <ArrowLeft size={20} />
+        </button>
+      </div>
+      <div className="flex-1 flex flex-col justify-center px-6 -mt-10">
+        <BrandHeader />
+        <div className="space-y-3.5">
+          <Field label="Nama Admin" required>
+            <TextInput value={name} onChange={setName} placeholder="Tulis nama Anda" autoFocus />
+          </Field>
+          <Field label="PIN Admin" required>
+            <div className="relative">
+              <Lock size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+              <input
+                type={show ? "text" : "password"}
+                inputMode="numeric"
+                value={pin}
+                onChange={(e) => { setPin(e.target.value); setError(""); }}
+                onKeyDown={(e) => e.key === "Enter" && submit()}
+                placeholder="Masukkan PIN"
+                className="w-full rounded-xl border border-stone-200 bg-white pl-9 pr-9 py-2.5 text-sm outline-none focus:border-slate-400 focus:ring-2 focus:ring-slate-100"
+              />
+              <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400">
+                {show ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
+          </Field>
+          {error && <div className="text-xs text-red-500 flex items-center gap-1"><AlertCircle size={13} />{error}</div>}
+        </div>
+        <button
+          onClick={submit}
+          className="mt-4 w-full bg-slate-800 text-white font-semibold text-sm rounded-xl py-3 active:bg-slate-900"
+        >
+          Masuk sebagai Admin
+        </button>
+        <div className="text-[11px] text-stone-400 text-center mt-3">
+          Hubungi koordinator region jika lupa PIN admin.
+        </div>
+      </div>
+    </div>
+  );
+}
+/* ============================================================
+   ENTRY FORM (dipakai untuk Tambah & Koreksi)
+   ============================================================ */
+function buildInitialForm(profile, initialEntry) {
+  return {
+    petugas: initialEntry?.petugas ?? profile?.name ?? "",
+    tanggalLapor: initialEntry?.tanggalLapor ?? todayISO(),
+    plant: initialEntry?.plant ?? "",
+    namaGudang: initialEntry?.namaGudang ?? "",
+    provinsi: initialEntry?.provinsi ?? "",
+    kabupaten: initialEntry?.kabupaten ?? "",
+    wilayah: initialEntry?.wilayah ?? "",
+    kodeMaterial: initialEntry?.kodeMaterial ?? "",
+    deskripsiMaterial: initialEntry?.deskripsiMaterial ?? "",
+    jenisPupuk: initialEntry?.jenisPupuk ?? "",
+    subsidi: initialEntry?.subsidi ?? "",
+    produsen: initialEntry?.produsen ?? "",
+    statusSistem: initialEntry?.statusSistem ?? "Belum Diverifikasi",
+    stokBulanLalu: initialEntry?.stokBulanLalu ?? "",
+    stokBulanIni: initialEntry?.stokBulanIni ?? "",
+    penyebabSelisih: initialEntry?.penyebabSelisih ?? "",
+    tanggalTerima: initialEntry?.tanggalTerima ?? "",
+    tanggalKadaluarsa: initialEntry?.tanggalKadaluarsa ?? "",
+    kondisiKemasan: initialEntry?.kondisiKemasan ?? "Baik",
+    kondisiProduk: initialEntry?.kondisiProduk ?? "Baik",
+    npb: initialEntry?.npb ?? "",
+    npp: initialEntry?.npp ?? "",
+    keterangan: initialEntry?.keterangan ?? "",
+  };
+}
+
+function EntryForm({ mode, profile, initialEntry, onSubmit, submitLabel }) {
+  const [form, setForm] = useState(() => buildInitialForm(profile, initialEntry));
+  const [picker, setPicker] = useState(null); // null | 'gudang' | 'material'
+  const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const set = (key) => (val) => setForm((f) => ({ ...f, [key]: val }));
+
+  const selisih = useMemo(() => {
+    const lalu = parseFloat(form.stokBulanLalu);
+    const ini = parseFloat(form.stokBulanIni);
+    if (isNaN(lalu) || isNaN(ini)) return null;
+    return Math.round((ini - lalu) * 100) / 100;
+  }, [form.stokBulanLalu, form.stokBulanIni]);
+
+  function pickGudang(g) {
+    setForm((f) => ({
+      ...f,
+      plant: g.plant,
+      namaGudang: g.nama,
+      provinsi: g.provinsi,
+      kabupaten: g.kabupaten,
+      wilayah: g.wilayah,
+      produsen: f.produsen || guessProdusen(g.nama),
+    }));
+    setPicker(null);
+  }
+  function pickMaterial(m) {
+    setForm((f) => ({
+      ...f,
+      kodeMaterial: m.kode,
+      deskripsiMaterial: m.nama,
+      jenisPupuk: f.jenisPupuk || guessJenis(m.nama),
+      subsidi: f.subsidi || guessSubsidi(m.nama),
+    }));
+    setPicker(null);
+  }
+
+  function validate() {
+    const errs = {};
+    if (!form.petugas.trim()) errs.petugas = true;
+    if (!form.namaGudang) errs.namaGudang = true;
+    if (!form.deskripsiMaterial) errs.deskripsiMaterial = true;
+    if (form.stokBulanIni === "" || isNaN(parseFloat(form.stokBulanIni))) errs.stokBulanIni = true;
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
+  }
+
+  async function handleSubmit() {
+    if (!validate()) return;
+    const payload = {
+      ...form,
+      stokBulanLalu: form.stokBulanLalu === "" ? 0 : parseFloat(form.stokBulanLalu),
+      stokBulanIni: parseFloat(form.stokBulanIni),
+      selisih: selisih ?? 0,
+    };
+    setSubmitting(true);
+    const ok = await onSubmit(payload);
+    setSubmitting(false);
+    if (ok && mode === "new") {
+      setForm(buildInitialForm(profile, null));
+      setErrors({});
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <SectionCard title="Informasi Pelapor" icon={User}>
+        <Field label="Nama Petugas" required>
+          <TextInput value={form.petugas} onChange={set("petugas")} placeholder="Nama pelapor" />
+          {errors.petugas && <div className="text-[11px] text-red-500 mt-1">Nama petugas wajib diisi</div>}
+        </Field>
+        <Field label="Tanggal Laporan">
+          <TextInput type="date" value={form.tanggalLapor} onChange={set("tanggalLapor")} />
+        </Field>
+      </SectionCard>
+
+      <SectionCard title="Lokasi & Material" icon={Warehouse}>
+        <PickerField
+          label="Nama Gudang" required
+          displayValue={form.namaGudang}
+          sub={form.namaGudang ? `${titleCase(form.kabupaten)} · ${PROVINSI_LABELS[form.provinsi] || form.provinsi}` : ""}
+          placeholder="Pilih gudang"
+          onOpen={() => setPicker("gudang")}
+        />
+        {errors.namaGudang && <div className="text-[11px] text-red-500 -mt-2">Gudang wajib dipilih</div>}
+        <PickerField
+          label="Material / Jenis Pupuk" required
+          displayValue={form.deskripsiMaterial}
+          sub={form.kodeMaterial ? `Kode ${form.kodeMaterial}` : ""}
+          placeholder="Pilih material"
+          onOpen={() => setPicker("material")}
+        />
+        {errors.deskripsiMaterial && <div className="text-[11px] text-red-500 -mt-2">Material wajib dipilih</div>}
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Jenis Pupuk">
+            <SelectInput value={form.jenisPupuk} onChange={set("jenisPupuk")} options={JENIS_OPTIONS} placeholder="Pilih" />
+          </Field>
+          <Field label="Status">
+            <SelectInput value={form.subsidi} onChange={set("subsidi")} options={SUBSIDI_OPTIONS} placeholder="Pilih" />
+          </Field>
+        </div>
+        <Field label="Produsen">
+          <SelectInput value={form.produsen} onChange={set("produsen")} options={PRODUSEN_LIST} placeholder="Pilih produsen" />
+        </Field>
+      </SectionCard>
+
+      <SectionCard title="Data Stok (Ton)" icon={ClipboardList}>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Stok Bulan Lalu">
+            <TextInput type="number" inputMode="decimal" value={form.stokBulanLalu} onChange={set("stokBulanLalu")} placeholder="0" />
+          </Field>
+          <Field label="Stok Bulan Ini" required>
+            <TextInput type="number" inputMode="decimal" value={form.stokBulanIni} onChange={set("stokBulanIni")} placeholder="0" />
+            {errors.stokBulanIni && <div className="text-[11px] text-red-500 mt-1">Wajib diisi</div>}
+          </Field>
+        </div>
+        {selisih !== null && (
+          <div
+            className={`rounded-xl px-3 py-2.5 text-sm font-medium flex items-center justify-between ${
+              selisih === 0 ? "bg-stone-50 text-stone-500" : selisih < 0 ? "bg-red-50 text-red-600" : "bg-blue-50 text-blue-600"
+            }`}
+          >
+            <span>Selisih</span>
+            <span className="font-bold">{selisih === 0 ? "Sesuai" : `${selisih > 0 ? "+" : ""}${selisih} Ton`}</span>
+          </div>
+        )}
+        {selisih !== null && selisih !== 0 && (
+          <Field label="Penyebab Selisih">
+            <TextInput value={form.penyebabSelisih} onChange={set("penyebabSelisih")} placeholder="cth. penyaluran, susut, kesalahan catat" />
+          </Field>
+        )}
+      </SectionCard>
+
+      <SectionCard title="Kondisi & Dokumen" icon={FileText} defaultOpen={false}>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Tgl Penerimaan">
+            <TextInput type="date" value={form.tanggalTerima} onChange={set("tanggalTerima")} />
+          </Field>
+          <Field label="Tgl Kadaluarsa">
+            <TextInput type="date" value={form.tanggalKadaluarsa} onChange={set("tanggalKadaluarsa")} />
+          </Field>
+        </div>
+        <Field label="Kondisi Kemasan">
+          <PillGroup value={form.kondisiKemasan} onChange={set("kondisiKemasan")} options={KONDISI_KEMASAN_OPTIONS} tone="status" />
+        </Field>
+        <Field label="Kondisi Produk">
+          <PillGroup value={form.kondisiProduk} onChange={set("kondisiProduk")} options={KONDISI_PRODUK_OPTIONS} tone="status" />
+        </Field>
+        <Field label="Status Pupuk di Sistem">
+          <PillGroup value={form.statusSistem} onChange={set("statusSistem")} options={STATUS_SISTEM_OPTIONS} tone="status" />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="No. NPB">
+            <TextInput value={form.npb} onChange={set("npb")} placeholder="Opsional" />
+          </Field>
+          <Field label="No. NPP">
+            <TextInput value={form.npp} onChange={set("npp")} placeholder="Opsional" />
+          </Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Catatan" icon={FileText} defaultOpen={false}>
+        <Field label="Keterangan" hint="Catat kondisi lapangan, dokumentasi foto disimpan terpisah oleh petugas.">
+          <TextArea value={form.keterangan} onChange={set("keterangan")} placeholder="Tulis catatan tambahan (opsional)" />
+        </Field>
+      </SectionCard>
+
+      <button
+        onClick={handleSubmit}
+        disabled={submitting}
+        className="w-full bg-slate-800 disabled:bg-slate-500 text-white font-semibold text-sm rounded-xl py-3.5 flex items-center justify-center gap-2 active:bg-slate-900 shadow-sm"
+      >
+        {submitting ? <Loader2 size={16} /> : <Save size={16} />} {submitting ? "Menyimpan..." : submitLabel}
+      </button>
+
+      {picker === "gudang" && (
+        <SearchPicker
+          title="Pilih Gudang"
+          items={GUDANG_LIST}
+          getKey={(g) => g.plant}
+          matches={(g, q) => g.nama.toLowerCase().includes(q) || g.kabupaten.toLowerCase().includes(q) || (PROVINSI_LABELS[g.provinsi] || "").toLowerCase().includes(q)}
+          renderItem={(g) => (
+            <div>
+              <div className="text-sm font-medium text-stone-800">{g.nama}</div>
+              <div className="text-xs text-stone-400 mt-0.5">{titleCase(g.kabupaten)} · {PROVINSI_LABELS[g.provinsi] || g.provinsi}</div>
+            </div>
+          )}
+          onSelect={pickGudang}
+          onClose={() => setPicker(null)}
+        />
+      )}
+      {picker === "material" && (
+        <SearchPicker
+          title="Pilih Material"
+          items={MATERIAL_LIST}
+          getKey={(m) => m.kode}
+          matches={(m, q) => m.nama.toLowerCase().includes(q) || m.kode.includes(q)}
+          renderItem={(m) => (
+            <div>
+              <div className="text-sm font-medium text-stone-800">{m.nama}</div>
+              <div className="text-xs text-stone-400 mt-0.5">Kode {m.kode}</div>
+            </div>
+          )}
+          onSelect={pickMaterial}
+          onClose={() => setPicker(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function Overlay({ title, onClose, onDelete, children }) {
+  const [confirmDel, setConfirmDel] = useState(false);
+  return (
+    <div className="fixed inset-0 z-[55] bg-[#f6f4ef] flex flex-col">
+      <div className="flex items-center justify-between px-4 py-3.5 border-b border-stone-200 bg-white shrink-0">
+        <div className="flex items-center gap-3">
+          <button onClick={onClose} className="p-1 -ml-1 text-stone-500">
+            <ArrowLeft size={20} />
+          </button>
+          <div className="font-semibold text-stone-800 text-[15px]">{title}</div>
+        </div>
+        {onDelete && (
+          <button onClick={() => setConfirmDel(true)} className="p-2 text-red-500">
+            <Trash2 size={18} />
+          </button>
+        )}
+      </div>
+      <div className="flex-1 overflow-y-auto px-4 py-4">{children}</div>
+      {confirmDel && (
+        <div className="fixed inset-0 z-[80] bg-black/40 flex items-end">
+          <div className="w-full bg-white rounded-t-2xl p-5">
+            <div className="font-semibold text-stone-800 mb-1">Hapus data ini?</div>
+            <div className="text-sm text-stone-500 mb-4">Data yang dihapus tidak dapat dikembalikan.</div>
+            <div className="flex gap-2.5">
+              <button onClick={() => setConfirmDel(false)} className="flex-1 rounded-xl border border-stone-200 py-2.5 text-sm font-medium text-stone-600">
+                Batal
+              </button>
+              <button
+                onClick={() => { setConfirmDel(false); onDelete(); }}
+                className="flex-1 rounded-xl bg-red-600 py-2.5 text-sm font-medium text-white"
+              >
+                Hapus
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+/* ============================================================
+   DASHBOARD (Admin)
+   ============================================================ */
+function Dashboard({ entries, onEditEntry, onGoTambah, onGoData }) {
+  const [mk, setMk] = useState(currentMonthKey());
+  const monthEntries = useMemo(() => entries.filter((e) => monthKeyOf(e.tanggalLapor) === mk), [entries, mk]);
+
+  const totalEntri = monthEntries.length;
+  const gudangAktif = new Set(monthEntries.map((e) => e.plant)).size;
+  const totalSelisih = Math.round(monthEntries.reduce((s, e) => s + (Number(e.selisih) || 0), 0) * 100) / 100;
+  const perluPerhatian = monthEntries.filter((e) => needsAttention(e).length > 0);
+
+  const recent = [...monthEntries].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 5);
+
+  const provinsiCounts = useMemo(() => {
+    const map = {};
+    monthEntries.forEach((e) => { map[e.provinsi] = (map[e.provinsi] || 0) + 1; });
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, [monthEntries]);
+  const maxProvCount = provinsiCounts.length ? provinsiCounts[0][1] : 1;
+
+  return (
+    <div className="px-4 py-4 space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="text-stone-500 text-sm font-medium">{formatTanggalIndo(todayISO())}</div>
+        <div className="flex items-center gap-1 bg-white border border-stone-200 rounded-full px-1 py-1">
+          <button onClick={() => setMk((m) => shiftMonthKey(m, -1))} className="p-1 text-stone-400 active:text-stone-700">
+            <ChevronLeft size={15} />
+          </button>
+          <span className="text-xs font-medium text-stone-600 px-1">{formatMonthLabel(mk)}</span>
+          <button onClick={() => setMk((m) => shiftMonthKey(m, 1))} className="p-1 text-stone-400 active:text-stone-700">
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard label="Total Entri Stok" value={totalEntri} icon={ClipboardList} tone="blue" />
+        <StatCard label="Gudang Aktif" value={`${gudangAktif} / ${GUDANG_LIST.length}`} icon={Warehouse} tone="green" />
+        <StatCard
+          label="Total Selisih Ton"
+          value={`${totalSelisih > 0 ? "+" : ""}${totalSelisih}`}
+          icon={totalSelisih < 0 ? TrendingDown : TrendingUp}
+          tone="gray"
+        />
+        <StatCard label="Perlu Perhatian" value={perluPerhatian.length} icon={AlertTriangle} tone="amber" />
+      </div>
+
+      {monthEntries.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-stone-100 shadow-sm flex flex-col items-center text-center px-6 py-10">
+          <div className="w-14 h-14 rounded-2xl bg-amber-50 flex items-center justify-center mb-4">
+            <Package size={26} className="text-amber-500" />
+          </div>
+          <div className="font-semibold text-stone-800">Belum ada data stok</div>
+          <div className="text-sm text-stone-500 mt-1.5 max-w-[240px]">
+            Mulai catat kondisi stok di gudang dengan menambahkan entri pertama.
+          </div>
+          <button
+            onClick={onGoTambah}
+            className="mt-5 bg-slate-800 text-white text-sm font-semibold rounded-xl px-5 py-2.5 active:bg-slate-900"
+          >
+            + Tambah Data Stok
+          </button>
+        </div>
+      ) : (
+        <>
+          {perluPerhatian.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-0.5">
+                <div className="text-sm font-semibold text-stone-800 flex items-center gap-1.5">
+                  <AlertTriangle size={15} className="text-amber-500" /> Perlu Perhatian
+                </div>
+                {onGoData && (
+                  <button onClick={onGoData} className="text-xs font-medium text-slate-500">Lihat semua</button>
+                )}
+              </div>
+              <div className="space-y-2">
+                {perluPerhatian.slice(0, 5).map((e) => (
+                  <EntryCard key={e.id} entry={e} actionable onClick={() => onEditEntry(e)} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <div className="text-sm font-semibold text-stone-800 px-0.5">Entri Terbaru</div>
+            <div className="space-y-2">
+              {recent.map((e) => (
+                <EntryCard key={e.id} entry={e} actionable onClick={() => onEditEntry(e)} />
+              ))}
+            </div>
+          </div>
+
+          {provinsiCounts.length > 0 && (
+            <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4 space-y-2.5">
+              <div className="text-sm font-semibold text-stone-800 mb-1">Sebaran per Provinsi</div>
+              {provinsiCounts.map(([prov, count]) => (
+                <div key={prov} className="flex items-center gap-2.5">
+                  <div className="text-xs text-stone-500 w-28 shrink-0 truncate">{PROVINSI_LABELS[prov] || prov}</div>
+                  <div className="flex-1 h-2 bg-stone-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-slate-700 rounded-full" style={{ width: `${(count / maxProvCount) * 100}%` }} />
+                  </div>
+                  <div className="text-xs font-medium text-stone-600 w-5 text-right shrink-0">{count}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   GUDANG TAB (Admin)
+   ============================================================ */
+function GudangDetail({ gudang, entries, onBack, onEditEntry }) {
+  const list = useMemo(
+    () => entries.filter((e) => e.plant === gudang.plant).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
+    [entries, gudang]
+  );
+  return (
+    <div className="px-4 py-4 space-y-3">
+      <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-stone-500 font-medium">
+        <ArrowLeft size={15} /> Kembali ke daftar gudang
+      </button>
+      <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-4">
+        <div className="font-semibold text-stone-800">{gudang.nama}</div>
+        <div className="text-xs text-stone-500 mt-1 flex items-center gap-1">
+          <MapPin size={12} /> {titleCase(gudang.kabupaten)} · {PROVINSI_LABELS[gudang.provinsi] || gudang.provinsi}
+        </div>
+        <div className="text-xs text-stone-400 mt-1">Kode Plant: {gudang.plant}</div>
+      </div>
+      <div className="text-sm font-semibold text-stone-800 px-0.5">Riwayat Laporan ({list.length})</div>
+      {list.length === 0 ? (
+        <div className="text-center text-stone-400 text-sm py-10">Belum ada laporan untuk gudang ini</div>
+      ) : (
+        <div className="space-y-2">
+          {list.map((e) => (
+            <EntryCard key={e.id} entry={e} actionable onClick={() => onEditEntry(e)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+function GudangTab({ entries, onEditEntry }) {
+  const [q, setQ] = useState("");
+  const [prov, setProv] = useState("");
+  const [viewing, setViewing] = useState(null);
+
+  const reportedCount = useMemo(() => {
+    const map = {};
+    entries.forEach((e) => { map[e.plant] = (map[e.plant] || 0) + 1; });
+    return map;
+  }, [entries]);
+
+  const filtered = useMemo(() => {
+    return GUDANG_LIST.filter((g) => {
+      if (prov && g.provinsi !== prov) return false;
+      if (q) {
+        const lower = q.toLowerCase();
+        if (!g.nama.toLowerCase().includes(lower) && !g.kabupaten.toLowerCase().includes(lower)) return false;
+      }
+      return true;
+    });
+  }, [q, prov]);
+
+  if (viewing) {
+    return <GudangDetail gudang={viewing} entries={entries} onBack={() => setViewing(null)} onEditEntry={onEditEntry} />;
+  }
+
+  return (
+    <div className="px-4 py-4 space-y-3">
+      <div className="relative">
+        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Cari nama gudang atau kabupaten..."
+          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-stone-200 text-sm outline-none"
+        />
+      </div>
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+        <button
+          onClick={() => setProv("")}
+          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border ${!prov ? "bg-slate-800 text-white border-slate-800" : "bg-white text-stone-500 border-stone-200"}`}
+        >
+          Semua Provinsi
+        </button>
+        {PROVINSI_KEYS.map((p) => (
+          <button
+            key={p}
+            onClick={() => setProv(p)}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border ${prov === p ? "bg-slate-800 text-white border-slate-800" : "bg-white text-stone-500 border-stone-200"}`}
+          >
+            {PROVINSI_LABELS[p] || p}
+          </button>
+        ))}
+      </div>
+      <div className="text-xs text-stone-400 px-0.5">{filtered.length} gudang ditemukan</div>
+      <div className="space-y-2">
+        {filtered.map((g) => {
+          const count = reportedCount[g.plant] || 0;
+          return (
+            <button
+              key={g.plant}
+              onClick={() => setViewing(g)}
+              className="w-full text-left bg-white rounded-2xl border border-stone-100 shadow-sm p-3.5 flex items-center gap-3 active:bg-stone-50"
+            >
+              <div className="w-9 h-9 rounded-xl bg-stone-100 text-stone-500 flex items-center justify-center shrink-0">
+                <Warehouse size={16} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-medium text-stone-800 truncate">{g.nama}</div>
+                <div className="text-xs text-stone-400 truncate mt-0.5">{titleCase(g.kabupaten)} · {PROVINSI_LABELS[g.provinsi] || g.provinsi}</div>
+              </div>
+              <div className={`shrink-0 text-[11px] font-medium px-2 py-1 rounded-full ${count > 0 ? "bg-emerald-50 text-emerald-600" : "bg-stone-100 text-stone-400"}`}>
+                {count > 0 ? `${count} laporan` : "Belum lapor"}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   TAMBAH TAB (Admin + Petugas)
+   ============================================================ */
+function TambahTab({ profile, onSubmit }) {
+  return (
+    <div className="px-4 py-4">
+      <div className="mb-3">
+        <div className="font-semibold text-stone-800 text-[15px]">Tambah Laporan Stok</div>
+        <div className="text-xs text-stone-500 mt-0.5">Isi kondisi stok pupuk terbaru di gudang.</div>
+      </div>
+      <EntryForm mode="new" profile={profile} initialEntry={null} onSubmit={onSubmit} submitLabel="Simpan Laporan" />
+    </div>
+  );
+}
+
+/* ============================================================
+   DATA STOK TAB (Admin — monitoring & koreksi)
+   ============================================================ */
+function DataStokTab({ entries, onEditEntry }) {
+  const [q, setQ] = useState("");
+  const [prov, setProv] = useState("");
+  const [onlyAttention, setOnlyAttention] = useState(false);
+
+  const filtered = useMemo(() => {
+    return [...entries]
+      .filter((e) => {
+        if (prov && e.provinsi !== prov) return false;
+        if (onlyAttention && needsAttention(e).length === 0) return false;
+        if (q) {
+          const lower = q.toLowerCase();
+          if (!e.namaGudang.toLowerCase().includes(lower) && !e.deskripsiMaterial.toLowerCase().includes(lower)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  }, [entries, q, prov, onlyAttention]);
+
+  return (
+    <div className="px-4 py-4 space-y-3">
+      <div className="relative">
+        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Cari gudang atau material..."
+          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white border border-stone-200 text-sm outline-none"
+        />
+      </div>
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
+        <button
+          onClick={() => setOnlyAttention((s) => !s)}
+          className={`shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border ${onlyAttention ? "bg-amber-500 text-white border-amber-500" : "bg-white text-stone-500 border-stone-200"}`}
+        >
+          <AlertTriangle size={12} /> Perlu Perhatian
+        </button>
+        <button
+          onClick={() => setProv("")}
+          className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border ${!prov ? "bg-slate-800 text-white border-slate-800" : "bg-white text-stone-500 border-stone-200"}`}
+        >
+          Semua Provinsi
+        </button>
+        {PROVINSI_KEYS.map((p) => (
+          <button
+            key={p}
+            onClick={() => setProv(p)}
+            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border ${prov === p ? "bg-slate-800 text-white border-slate-800" : "bg-white text-stone-500 border-stone-200"}`}
+          >
+            {PROVINSI_LABELS[p] || p}
+          </button>
+        ))}
+      </div>
+      <div className="text-xs text-stone-400 px-0.5">{filtered.length} entri</div>
+      {filtered.length === 0 ? (
+        <div className="text-center text-stone-400 text-sm py-14">Tidak ada data yang cocok</div>
+      ) : (
+        <div className="space-y-2">
+          {filtered.map((e) => (
+            <EntryCard key={e.id} entry={e} actionable onClick={() => onEditEntry(e)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   RIWAYAT SAYA (Petugas)
+   ============================================================ */
+function RiwayatTab({ entries, profile }) {
+  const mine = useMemo(
+    () => entries.filter((e) => e.reporterId === profile.reporterId).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)),
+    [entries, profile]
+  );
+  return (
+    <div className="px-4 py-4 space-y-3">
+      <div className="mb-1">
+        <div className="font-semibold text-stone-800 text-[15px]">Riwayat Laporan Saya</div>
+        <div className="text-xs text-stone-500 mt-0.5">{mine.length} laporan telah Anda kirim</div>
+      </div>
+      {mine.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-stone-100 shadow-sm flex flex-col items-center text-center px-6 py-10">
+          <div className="w-14 h-14 rounded-2xl bg-blue-50 flex items-center justify-center mb-4">
+            <ClipboardList size={24} className="text-blue-500" />
+          </div>
+          <div className="font-semibold text-stone-800">Belum ada laporan</div>
+          <div className="text-sm text-stone-500 mt-1.5 max-w-[240px]">
+            Laporan yang Anda kirim lewat tab Tambah akan muncul di sini.
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {mine.map((e) => (
+            <EntryCard key={e.id} entry={e} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ============================================================
+   SETTINGS MODAL (Admin — ganti PIN)
+   ============================================================ */
+function SettingsModal({ onClose, onSavePin }) {
+  const [pin1, setPin1] = useState("");
+  const [pin2, setPin2] = useState("");
+  const [error, setError] = useState("");
+  function submit() {
+    if (pin1.length < 4) { setError("PIN minimal 4 digit"); return; }
+    if (pin1 !== pin2) { setError("Konfirmasi PIN tidak sama"); return; }
+    onSavePin(pin1);
+  }
+  return (
+    <div className="fixed inset-0 z-[80] bg-black/40 flex items-end">
+      <div className="w-full bg-white rounded-t-2xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div className="font-semibold text-stone-800">Ganti PIN Admin</div>
+          <button onClick={onClose} className="text-stone-400"><X size={18} /></button>
+        </div>
+        <div className="space-y-3">
+          <Field label="PIN Baru">
+            <TextInput type="password" inputMode="numeric" value={pin1} onChange={setPin1} placeholder="Minimal 4 digit" />
+          </Field>
+          <Field label="Konfirmasi PIN Baru">
+            <TextInput type="password" inputMode="numeric" value={pin2} onChange={setPin2} placeholder="Ulangi PIN baru" />
+          </Field>
+          {error && <div className="text-xs text-red-500">{error}</div>}
+        </div>
+        <button onClick={submit} className="mt-4 w-full bg-slate-800 text-white font-semibold text-sm rounded-xl py-3">
+          Simpan PIN Baru
+        </button>
+        <div className="text-[11px] text-stone-400 text-center mt-3">
+          PIN baru berlaku untuk semua admin yang masuk ke aplikasi ini.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================
+   HEADER & BOTTOM NAV
+   ============================================================ */
+function Header({ profile, onLogout, onOpenSettings, syncing }) {
+  return (
+    <div className="bg-slate-800 px-4 pt-4 pb-3.5 shrink-0">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-slate-700 flex items-center justify-center shrink-0">
+            <Warehouse size={19} className="text-amber-400" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-semibold text-white text-[14.5px] leading-tight truncate">Dashboard Stok Gudang</div>
+            <div className="text-slate-400 text-[11.5px] leading-tight mt-0.5 truncate">Region 4 — Sulawesi, Maluku &amp; Papua</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-0.5 shrink-0">
+          {syncing && <Loader2 size={15} className="text-slate-400 mr-1" />}
+          {profile.role === "admin" && (
+            <button onClick={onOpenSettings} className="p-2 text-slate-400 active:text-white">
+              <Settings size={17} />
+            </button>
+          )}
+          <button onClick={onLogout} className="p-2 text-slate-400 active:text-white">
+            <LogOut size={17} />
+          </button>
+        </div>
+      </div>
+      <div className="mt-3 inline-flex items-center gap-1.5 bg-slate-700/60 rounded-full pl-1 pr-2.5 py-1">
+        <div className="w-4 h-4 rounded-full bg-amber-400/90 flex items-center justify-center">
+          {profile.role === "admin" ? <ShieldCheck size={10} className="text-slate-800" /> : <User size={10} className="text-slate-800" />}
+        </div>
+        <span className="text-[11px] font-medium text-slate-200">{profile.name}</span>
+        <span className="text-[11px] text-slate-400">· {profile.role === "admin" ? "Admin" : "Petugas Lapangan"}</span>
+      </div>
+    </div>
+  );
+}
+function BottomNav({ tabs, active, onChange }) {
+  return (
+    <div className="shrink-0 bg-white border-t border-stone-200 flex items-stretch" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      {tabs.map((t) => {
+        const isActive = active === t.key;
+        const Icon = t.icon;
+        return (
+          <button
+            key={t.key}
+            onClick={() => onChange(t.key)}
+            className="flex-1 flex flex-col items-center justify-center gap-1 py-2.5"
+          >
+            <Icon size={19} className={isActive ? "text-amber-500" : "text-stone-400"} />
+            <span className={`text-[10.5px] font-medium ${isActive ? "text-amber-600" : "text-stone-400"}`}>{t.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+function SetupErrorScreen({ onRetry, message }) {
+  return (
+    <div className="h-full flex flex-col items-center justify-center bg-[#f6f4ef] px-6 text-center">
+      <div className="w-16 h-16 rounded-2xl bg-red-50 flex items-center justify-center mb-4">
+        <WifiOff size={28} className="text-red-500" />
+      </div>
+      <div className="font-bold text-stone-800">Belum bisa terhubung ke server</div>
+      <div className="text-sm text-stone-500 mt-2 max-w-[280px]">{message}</div>
+      <div className="text-xs text-stone-400 mt-3 max-w-[280px]">
+        Jika Anda admin/pengelola aplikasi ini: pastikan URL Google Apps Script sudah ditempel dengan benar di dalam file HTML, dan deployment sudah diatur ke akses "Anyone".
+      </div>
+      <button onClick={onRetry} className="mt-5 bg-slate-800 text-white text-sm font-semibold rounded-xl px-5 py-2.5 active:bg-slate-900">
+        Coba Lagi
+      </button>
+    </div>
+  );
+}
+
+/* ============================================================
+   ROOT APP
+   ============================================================ */
+function App() {
+  const [phase, setPhase] = useState("loading");
+  const [profile, setProfile] = useState(null);
+  const [entries, setEntries] = useState([]);
+  const [adminPin, setAdminPin] = useState("8888");
+  const [tab, setTab] = useState("dashboard");
+  const [editingEntry, setEditingEntry] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [setupError, setSetupError] = useState("");
+
+  useEffect(() => { init(); }, []);
+
+  useEffect(() => {
+    if (phase !== "app") return;
+    const iv = setInterval(() => { refreshEntries(); }, 60000);
+    return () => clearInterval(iv);
+  }, [phase]);
+
+  async function init() {
+    setPhase("loading");
+    try {
+      const pin = await apiGetPin();
+      setAdminPin(pin);
+    } catch (err) {
+      setSetupError(apiErrorMessage(err));
+      setPhase("setup-error");
+      return;
+    }
+    const p = await loadProfile();
+    if (p && p.role) {
+      setProfile(p);
+      setTab(p.role === "admin" ? "dashboard" : "tambah");
+      await refreshEntries();
+      setPhase("app");
+    } else {
+      setPhase("role-select");
+    }
+  }
+
+  async function refreshEntries() {
+    setSyncing(true);
+    try {
+      const list = await apiListEntries();
+      setEntries(list);
+    } catch (err) {
+      notify(apiErrorMessage(err), "error");
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  function notify(msg, type) {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 2600);
+  }
+
+  function handleTabChange(next) {
+    setTab(next);
+    if (["dashboard", "gudang", "data", "riwayat"].includes(next)) refreshEntries();
+  }
+
+  async function handlePetugasSubmit(name) {
+    const rid = "r_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const p = { role: "petugas", name, reporterId: rid };
+    await saveProfile(p);
+    setProfile(p);
+    setTab("tambah");
+    await refreshEntries();
+    setPhase("app");
+  }
+  async function handleAdminSubmit(name) {
+    const p = { role: "admin", name, reporterId: "admin_" + name };
+    await saveProfile(p);
+    setProfile(p);
+    setTab("dashboard");
+    await refreshEntries();
+    setPhase("app");
+  }
+  async function handleLogout() {
+    await clearProfileStorage();
+    setProfile(null);
+    setEntries([]);
+    setEditingEntry(null);
+    setPhase("role-select");
+  }
+  async function handleAddEntry(data) {
+    try {
+      const newEntry = {
+        ...data,
+        id: genId(),
+        reporterId: profile.reporterId,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        updatedBy: profile.name,
+      };
+      await apiAddEntry(newEntry);
+      await refreshEntries();
+      notify("Laporan berhasil disimpan");
+      return true;
+    } catch (err) {
+      notify(apiErrorMessage(err), "error");
+      return false;
+    }
+  }
+  async function handleUpdateEntry(id, data) {
+    try {
+      await apiUpdateEntry(id, { ...data, updatedAt: Date.now(), updatedBy: profile.name });
+      await refreshEntries();
+      notify("Perubahan disimpan");
+      setEditingEntry(null);
+      return true;
+    } catch (err) {
+      notify(apiErrorMessage(err), "error");
+      return false;
+    }
+  }
+  async function handleDeleteEntry(id) {
+    try {
+      await apiDeleteEntry(id);
+      await refreshEntries();
+      notify("Data dihapus");
+      setEditingEntry(null);
+    } catch (err) {
+      notify(apiErrorMessage(err), "error");
+    }
+  }
+  async function handleSavePin(newPin) {
+    try {
+      await apiSetPin(newPin);
+      setAdminPin(newPin);
+      setSettingsOpen(false);
+      notify("PIN admin berhasil diganti");
+    } catch (err) {
+      notify(apiErrorMessage(err), "error");
+    }
+  }
+
+  const ADMIN_TABS = [
+    { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { key: "gudang", label: "Gudang", icon: Warehouse },
+    { key: "tambah", label: "Tambah", icon: PlusCircle },
+    { key: "data", label: "Data Stok", icon: ClipboardList },
+  ];
+  const PETUGAS_TABS = [
+    { key: "tambah", label: "Tambah Laporan", icon: PlusCircle },
+    { key: "riwayat", label: "Riwayat Saya", icon: ClipboardList },
+  ];
+
+  return (
+    <div className="h-screen w-full max-w-md mx-auto bg-[#f6f4ef] flex flex-col overflow-hidden font-sans">
+      <Toast toast={toast} />
+
+      {phase === "loading" && <LoadingScreen />}
+
+      {phase === "setup-error" && <SetupErrorScreen message={setupError} onRetry={init} />}
+
+      {phase === "role-select" && (
+        <RoleSelectScreen onPickAdmin={() => setPhase("admin-pin")} onPickPetugas={() => setPhase("petugas-setup")} />
+      )}
+
+      {phase === "petugas-setup" && (
+        <PetugasSetupScreen onBack={() => setPhase("role-select")} onSubmit={handlePetugasSubmit} />
+      )}
+
+      {phase === "admin-pin" && (
+        <AdminPinScreen correctPin={adminPin} onBack={() => setPhase("role-select")} onSuccess={handleAdminSubmit} />
+      )}
+
+      {phase === "app" && profile && (
+        <>
+          <Header profile={profile} onLogout={handleLogout} onOpenSettings={() => setSettingsOpen(true)} syncing={syncing} />
+          <div className="flex-1 overflow-y-auto">
+            {profile.role === "admin" && tab === "dashboard" && (
+              <Dashboard
+                entries={entries}
+                onEditEntry={setEditingEntry}
+                onGoTambah={() => handleTabChange("tambah")}
+                onGoData={() => handleTabChange("data")}
+              />
+            )}
+            {profile.role === "admin" && tab === "gudang" && (
+              <GudangTab entries={entries} onEditEntry={setEditingEntry} />
+            )}
+            {tab === "tambah" && <TambahTab profile={profile} onSubmit={handleAddEntry} />}
+            {profile.role === "admin" && tab === "data" && (
+              <DataStokTab entries={entries} onEditEntry={setEditingEntry} />
+            )}
+            {profile.role === "petugas" && tab === "riwayat" && (
+              <RiwayatTab entries={entries} profile={profile} />
+            )}
+          </div>
+          <BottomNav tabs={profile.role === "admin" ? ADMIN_TABS : PETUGAS_TABS} active={tab} onChange={handleTabChange} />
+
+          {editingEntry && (
+            <Overlay
+              title="Koreksi Data Stok"
+              onClose={() => setEditingEntry(null)}
+              onDelete={() => handleDeleteEntry(editingEntry.id)}
+            >
+              <EntryForm
+                mode="edit"
+                profile={profile}
+                initialEntry={editingEntry}
+                onSubmit={(data) => handleUpdateEntry(editingEntry.id, data)}
+                submitLabel="Simpan Perubahan"
+              />
+            </Overlay>
+          )}
+
+          {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} onSavePin={handleSavePin} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+</script>
+</body>
+</html>
